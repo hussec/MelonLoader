@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>$(KilnMonoTfm);$(KilnCoreClrTfm)</TargetFrameworks>
+    <AssemblyName>Kiln</AssemblyName>
+    <RootNamespace>Kiln</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+    <DebugType>portable</DebugType>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+  </PropertyGroup>
+
+  <!-- Each runtime gets its own folder inside Kiln/ -->
+  <PropertyGroup Condition="'$(TargetFramework)' == '$(KilnMonoTfm)'">
+    <OutputPath>$(KilnHomeDir)$(KilnMonoFolder)/</OutputPath>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(TargetFramework)' == '$(KilnCoreClrTfm)'">
+    <OutputPath>$(KilnHomeDir)$(KilnCoreClrFolder)/</OutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Kiln.NativeHost" />
+    <InternalsVisibleTo Include="Kiln.Il2CppGenerator" />
+    <InternalsVisibleTo Include="Kiln.Engine.Mono" />
+    <InternalsVisibleTo Include="Kiln.Engine.Il2Cpp" />
+    <InternalsVisibleTo Include="MelonLoader" />
+  </ItemGroup>
+
+  <!-- Sources shared with the native bootstrap, and vendored libraries built into the core -->
+  <ItemGroup>
+    <Compile Include="$(KilnSharedDir)**/*.cs" Link="Shared/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="$(KilnThirdPartyDir)Semver/*.cs" Link="ThirdParty/Semver/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources/classdata.tpk" LogicalName="Kiln.classdata.tpk" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="HarmonyX" Version="$(HarmonyXVersion)" />
+    <PackageReference Include="MonoMod.RuntimeDetour" Version="$(MonoModVersion)" />
+    <PackageReference Include="MonoMod.Utils" Version="$(MonoModVersion)" />
+    <PackageReference Include="Mono.Cecil" Version="$(MonoCecilVersion)" />
+    <PackageReference Include="Samboy063.Tomlet" Version="$(TomletVersion)" />
+    <PackageReference Include="AssetsTools.NET" Version="$(AssetsToolsVersion)" />
+    <PackageReference Include="AssetRipper.Primitives" Version="$(AssetRipperPrimitivesVersion)" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == '$(KilnCoreClrTfm)'">
+    <PackageReference Include="Iced" Version="$(IcedVersion)" />
+    <PackageReference Include="Il2CppInterop.Common" Version="$(Il2CppInteropVersion)" />
+    <PackageReference Include="Il2CppInterop.Runtime" Version="$(Il2CppInteropVersion)" />
+    <PackageReference Include="Il2CppInterop.Generator" Version="$(Il2CppInteropVersion)" />
+    <PackageReference Include="Il2CppInterop.HarmonySupport" Version="$(Il2CppInteropVersion)" />
+  </ItemGroup>
+
+</Project>
