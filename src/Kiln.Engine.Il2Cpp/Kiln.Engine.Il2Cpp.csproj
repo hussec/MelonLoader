@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Engine module for Il2Cpp games. Loaded by the core into the side-by-side CoreCLR and talks to the
+    game through the interop assemblies generated for it.
+  -->
+  <PropertyGroup>
+    <TargetFramework>$(KilnCoreClrTfm)</TargetFramework>
+    <AssemblyName>Kiln.Engine.Il2Cpp</AssemblyName>
+    <RootNamespace>Kiln.Engine</RootNamespace>
+    <OutputPath>$(KilnDepsDir)Engine/</OutputPath>
+    <DebugType>portable</DebugType>
+    <DefineConstants>$(DefineConstants);IL2CPP</DefineConstants>
+    <!-- Everything this module depends on already ships beside Kiln.dll; only our own DLL belongs in Engine/. -->
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../Kiln.Engine.Shared/**/*.cs" Link="Shared/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!--
+    Compile-time stand-ins for the interop assemblies. The real ones are generated per game on first
+    launch, so these must never be copied next to the module.
+  -->
+  <ItemGroup>
+    <Reference Include="Il2Cppmscorlib" HintPath="$(KilnThirdPartyDir)UnityReference/Il2Cpp/Il2Cppmscorlib.dll" Private="false" />
+    <Reference Include="Il2CppSystem" HintPath="$(KilnThirdPartyDir)UnityReference/Il2Cpp/Il2CppSystem.dll" Private="false" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(KilnThirdPartyDir)UnityReference/Il2Cpp/UnityEngine.CoreModule.dll" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Kiln/Kiln.csproj" Private="false" />
+    <PackageReference Include="HarmonyX" Version="$(HarmonyXVersion)" ExcludeAssets="runtime" />
+    <PackageReference Include="Samboy063.Tomlet" Version="$(TomletVersion)" ExcludeAssets="runtime" />
+    <PackageReference Include="Il2CppInterop.Common" Version="$(Il2CppInteropVersion)" ExcludeAssets="runtime" />
+    <PackageReference Include="Il2CppInterop.Runtime" Version="$(Il2CppInteropVersion)" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+</Project>

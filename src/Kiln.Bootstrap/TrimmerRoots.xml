@@ -1,0 +1,16 @@
+<!--
+  Tomlet maps the configuration file onto KilnConfig by reflection, which the ahead-of-time
+  compiler cannot see. Every type that appears in the file is therefore kept whole.
+-->
+<linker>
+  <assembly fullname="Kiln.Bootstrap">
+    <type fullname="Kiln.KilnConfig" preserve="all" />
+    <type fullname="Kiln.KilnConfig/HarmonyVerbosity" preserve="all" />
+    <type fullname="Kiln.KilnConfig/LoaderSection" preserve="all" />
+    <type fullname="Kiln.KilnConfig/ConsoleSection" preserve="all" />
+    <type fullname="Kiln.KilnConfig/LoggingSection" preserve="all" />
+    <type fullname="Kiln.KilnConfig/MonoDebuggerSection" preserve="all" />
+    <type fullname="Kiln.KilnConfig/UnitySection" preserve="all" />
+    <type fullname="Kiln.KilnConfig/Il2CppSection" preserve="all" />
+  </assembly>
+</linker>

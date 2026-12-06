@@ -1,0 +1,80 @@
+<Project>
+
+  <!--
+    Windows only. The bootstrap ships under the name of a system DLL and therefore has to export
+    every function that DLL exports. Exports/<dll>.txt lists them, one name per line; the file
+    name is the DLL being stood in for. Names shared by several DLLs sit in Exports/_shared.txt.
+
+    From those lists this file generates
+      - ProxyStubs.g.cs: one empty exported method per name (KilnStub_<name>), plus the tables
+        ProxyForwarder walks at start-up to turn each stub into a jump to the real function;
+      - the module definition file entries that publish each stub under its real name.
+
+    To stand in for another DLL, add a text file. Nothing else needs to change.
+  -->
+
+  <PropertyGroup>
+    <KilnProxyStubsFile>$(IntermediateOutputPath)ProxyStubs.g.cs</KilnProxyStubsFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <KilnProxySharedList Include="$(MSBuildThisFileDirectory)Exports/_*.txt" />
+    <KilnProxyList Include="$(MSBuildThisFileDirectory)Exports/*.txt" Exclude="@(KilnProxySharedList)" />
+    <Compile Include="$(KilnProxyStubsFile)" Link="Proxy/ProxyStubs.g.cs" />
+  </ItemGroup>
+
+  <Target Name="KilnGenerateProxyStubs" BeforeTargets="CoreCompile"
+          Inputs="@(KilnProxyList);@(KilnProxySharedList);$(MSBuildThisFileFullPath)"
+          Outputs="$(KilnProxyStubsFile)">
+    <ReadLinesFromFile File="%(KilnProxySharedList.Identity)">
+      <Output TaskParameter="Lines" ItemName="_KilnProxyName" />
+    </ReadLinesFromFile>
+    <ReadLinesFromFile File="%(KilnProxyList.Identity)">
+      <Output TaskParameter="Lines" ItemName="_KilnProxyName" />
+    </ReadLinesFromFile>
+    <RemoveDuplicates Inputs="@(_KilnProxyName)">
+      <Output TaskParameter="Filtered" ItemName="_KilnProxyExport" />
+    </RemoveDuplicates>
+
+    <PropertyGroup>
+      <_KilnProxyLibraries>@(KilnProxyList->'&quot;%(Filename)&quot;', ', ')</_KilnProxyLibraries>
+      <_KilnProxyNameBlob>@(_KilnProxyExport->'%(Identity)\0', '')</_KilnProxyNameBlob>
+    </PropertyGroup>
+
+    <!-- %3B is a semicolon; a literal one would split the line into two items -->
+    <ItemGroup>
+      <_KilnStubLine Include="// &lt;auto-generated&gt; Written by Proxy/ProxyExports.targets from Proxy/Exports/*.txt. &lt;/auto-generated&gt;" />
+      <_KilnStubLine Include="namespace Kiln.Bootstrap.Proxy" />
+      <_KilnStubLine Include="{" />
+      <_KilnStubLine Include="    internal static class ProxyStubs" />
+      <_KilnStubLine Include="    {" />
+      <_KilnStubLine Include="        internal static readonly string[] Libraries = [$(_KilnProxyLibraries)]%3B" />
+      <_KilnStubLine Include="        internal static System.ReadOnlySpan&lt;byte&gt; ExportNames => &quot;$(_KilnProxyNameBlob)&quot;u8%3B" />
+      <_KilnStubLine Include="@(_KilnProxyExport->'        [System.Runtime.InteropServices.UnmanagedCallersOnly(EntryPoint = &quot;KilnStub_%(Identity)&quot;)] private static void Stub_%(Identity)() { }')" />
+      <_KilnStubLine Include="    }" />
+      <_KilnStubLine Include="}" />
+    </ItemGroup>
+
+    <WriteLinesToFile File="$(KilnProxyStubsFile)" Lines="@(_KilnStubLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <FileWrites Include="$(KilnProxyStubsFile)" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    The compiler lists every entry point under the name it has in the object file. Stubs are
+    republished under the name callers expect ("GetFileVersionInfoW=KilnStub_GetFileVersionInfoW"),
+    and DllProcessAttach, which only the statically linked DllMain calls, is taken off the list.
+    A line that has already been rewritten no longer matches, so running twice is harmless.
+  -->
+  <Target Name="KilnWriteModuleDefinition" AfterTargets="IlcCompile" BeforeTargets="LinkNative"
+          Condition="Exists('$(ExportsFile)')">
+    <PropertyGroup>
+      <_KilnDefText>$([System.IO.File]::ReadAllText('$(ExportsFile)'))</_KilnDefText>
+      <_KilnDefText>$([System.Text.RegularExpressions.Regex]::Replace('$(_KilnDefText)', '(?m)^([ \t]*)KilnStub_(\w+)[ \t]*(\r?)$', '$1$2=KilnStub_$2$3'))</_KilnDefText>
+      <_KilnDefText>$([System.Text.RegularExpressions.Regex]::Replace('$(_KilnDefText)', '(?m)^[ \t]*DllProcessAttach[ \t]*\r?\n', ''))</_KilnDefText>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(ExportsFile)" Lines="$([MSBuild]::Escape('$(_KilnDefText)'))" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+
+</Project>

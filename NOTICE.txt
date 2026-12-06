@@ -1,5 +1,31 @@
-   MelonLoader
-   Copyright 2020 - 2022 Lava Gang
-   
-   This product contains software (https://github.com/LavaGang/MelonLoader) developed
-   by Lava Gang, licensed under the Apache-2.0 license.
+Kiln
+Copyright 2026 the Kiln contributors
+
+Kiln is a derivative work of MelonLoader (https://github.com/LavaGang/MelonLoader),
+Copyright 2020 - 2025 Lava Gang, licensed under the Apache License, Version 2.0.
+Kiln is not affiliated with, endorsed by or supported by Lava Gang. Please do not
+report problems with Kiln to the MelonLoader project.
+
+Most of Kiln's source was written afresh, following MelonLoader's design. The
+compatibility layer in src/Kiln.MelonCompat reproduces the public names of
+MelonLoader's modding API so that mods built against it keep working.
+
+Kiln includes or downloads the following third-party software, each under its own
+licence. See third_party/ for the copies kept in this repository.
+
+  HarmonyX, MonoMod               MIT           BepInEx and 0x0ade
+  Mono.Cecil                      MIT           Jb Evain
+  Il2CppInterop                   LGPL-3.0      BepInEx
+  Cpp2IL                          MIT           Samboy063
+  Tomlet                          MIT           Samboy063
+  AssetsTools.NET                 MIT           nesrak1
+  AssetRipper.Primitives          MIT           AssetRipper
+  Iced                            MIT           0xd4d
+  Semver                          MIT           Max Hauser
+  Dobby                           Apache-2.0    jmpews
+  plthook                         BSD-2-Clause  Kubo Takehiro
+  Newtonsoft.Json                 MIT           James Newton-King
+  Unity class data (classdata.tpk)              AssetRipper
+
+Unity is a trademark of Unity Technologies. Kiln is not affiliated with Unity
+Technologies.

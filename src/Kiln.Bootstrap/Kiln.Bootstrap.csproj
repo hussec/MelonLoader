@@ -1,0 +1,172 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Kiln.Bootstrap - the native half of the loader.
+
+    Compiled ahead of time into a shared library that is injected into the game:
+      Windows  version.dll (a proxy for the system DLL of the same name)
+      Linux    Kiln.Bootstrap.so     (LD_PRELOAD)
+      macOS    Kiln.Bootstrap.dylib  (DYLD_INSERT_LIBRARIES)
+
+    "dotnet build" compiles the managed code and then runs the native publish, leaving the
+    binary in $(KilnDistDir). Pass -p:KilnCompileOnly=true to stop after the managed compile,
+    which is how the code paths of another operating system are type-checked on this machine.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>$(KilnNativeTfm)</TargetFramework>
+    <OutputType>Library</OutputType>
+    <AssemblyName>Kiln.Bootstrap</AssemblyName>
+    <RootNamespace>Kiln.Bootstrap</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+
+    <PublishAot>true</PublishAot>
+    <NativeLib>Shared</NativeLib>
+    <SelfContained>true</SelfContained>
+    <!-- Dobby and nethost are C++ -->
+    <LinkStandardCPlusPlusLibrary>true</LinkStandardCPlusPlusLibrary>
+
+    <!-- One intermediate tree per target, so switching KilnRid never mixes object files -->
+    <IntermediateOutputPath>$(BaseIntermediateOutputPath)$(Configuration)/$(KilnRid)/</IntermediateOutputPath>
+    <OutputPath>$(KilnRepoRoot)artifacts/bin/$(MSBuildProjectName)/$(Configuration)/$(KilnRid)/</OutputPath>
+    <PublishDir>$(OutputPath)publish/</PublishDir>
+
+    <KilnBootstrapFileName Condition="'$(KilnOs)' == 'win'">version.dll</KilnBootstrapFileName>
+    <KilnBootstrapFileName Condition="'$(KilnOs)' == 'linux'">Kiln.Bootstrap.so</KilnBootstrapFileName>
+    <KilnBootstrapFileName Condition="'$(KilnOs)' == 'osx'">Kiln.Bootstrap.dylib</KilnBootstrapFileName>
+
+    <NativeDllMainVersion>1.0.0</NativeDllMainVersion>
+    <PublishAotCrossXWinVersion>1.2.0</PublishAotCrossXWinVersion>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(KilnOs)' == 'win'">
+    <!-- The entry point runs from an APC queued in DllMain, i.e. once the loader lock has been released -->
+    <DllMainUseQueueUserApc>true</DllMainUseQueueUserApc>
+    <!-- Every proxy stub is patched in place at start-up, so each one needs an address of its own -->
+    <IlcFoldIdenticalMethodBodies>false</IlcFoldIdenticalMethodBodies>
+    <XwinArches Condition="'$(XwinArches)' == ''">x86,x86_64</XwinArches>
+  </PropertyGroup>
+
+  <!-- The contract shared with the managed core -->
+  <ItemGroup>
+    <Compile Include="$(KilnSharedDir)Argb.cs" Link="Shared/Argb.cs" />
+    <Compile Include="$(KilnSharedDir)Bridge.cs" Link="Shared/Bridge.cs" />
+    <Compile Include="$(KilnSharedDir)KilnConfig.cs" Link="Shared/KilnConfig.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Samboy063.Tomlet" Version="$(TomletVersion)" />
+    <!-- Only wanted for the static nethost library it pulls in; none of its files are published -->
+    <PackageReference Include="Microsoft.NETCore.DotNetAppHost" Version="$(NetHostVersion)" ExcludeAssets="all" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(KilnOs)' == 'win'">
+    <PackageReference Include="NativeDllMain" Version="$(NativeDllMainVersion)" PrivateAssets="all" />
+    <!--
+      Linking a Windows binary from Linux goes through xwin and lld-link. xwin downloads the
+      Windows SDK, so the builder has to agree to Microsoft's terms on the command line:
+      -p:AcceptVSBuildToolsLicense=true
+    -->
+    <PackageReference Include="PublishAotCrossXWin" Version="$(PublishAotCrossXWinVersion)" PrivateAssets="all"
+                      Condition="!$([MSBuild]::IsOSPlatform('Windows'))" />
+  </ItemGroup>
+
+  <!-- Tomlet reads and writes KilnConfig through reflection -->
+  <ItemGroup>
+    <TrimmerRootDescriptor Include="TrimmerRoots.xml" />
+  </ItemGroup>
+
+  <!-- Statically linked native code. P/Invokes into these names bind at link time. -->
+  <PropertyGroup>
+    <KilnNativeDepsDir>$(KilnThirdPartyDir)native/$(KilnRid)/</KilnNativeDepsDir>
+    <KilnNetHostLibrary>$(NuGetPackageRoot)runtime.$(KilnRid).microsoft.netcore.dotnetapphost/$(NetHostVersion)/runtimes/$(KilnRid)/native/libnethost$(NativeLibSuffix)</KilnNetHostLibrary>
+  </PropertyGroup>
+  <ItemGroup>
+    <DirectPInvoke Include="dobby;plthook;nethost" />
+    <NativeLibrary Include="$(KilnNativeDepsDir)$(NativeLibPrefix)dobby$(NativeLibSuffix)" />
+    <NativeLibrary Include="$(KilnNativeDepsDir)$(NativeLibPrefix)plthook$(NativeLibSuffix)" />
+    <NativeLibrary Include="$(KilnNetHostLibrary)" />
+  </ItemGroup>
+
+  <!-- macOS: the dyld interposers are a small C++ shim compiled alongside -->
+  <PropertyGroup Condition="'$(KilnOs)' == 'osx'">
+    <KilnMacShimSource>$(MSBuildProjectDirectory)/Entry/MacOS/kilnentry.cpp</KilnMacShimSource>
+    <KilnMacShimObject>$(IntermediateOutputPath)kilnentry.o</KilnMacShimObject>
+    <KilnMacShimArch Condition="'$(KilnArch)' == 'x64'">x86_64</KilnMacShimArch>
+    <KilnMacShimArch Condition="'$(KilnArch)' == 'arm64'">arm64</KilnMacShimArch>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(KilnOs)' == 'osx'">
+    <DirectPInvoke Include="kilnentry" />
+    <NativeLibrary Include="$(KilnMacShimObject)" />
+    <!-- Nothing in the managed code refers to the interposers, so the linker has to be told to keep them -->
+    <KilnMacShimSymbol Include="_KilnOnSetRlimit;_KilnOnDlsym" />
+    <!-- Called from the managed half and, for the JIT copy, by the managed core -->
+    <KilnMacShimExport Include="_kiln_macos_register_dlsym;_kiln_macos_real_dlsym;_kiln_macos_jit_copy" />
+    <LinkerArg Include="@(KilnMacShimSymbol->'-Wl,-u,%(Identity)')" />
+    <LinkerArg Include="@(KilnMacShimExport->'-Wl,-u,%(Identity)')" />
+  </ItemGroup>
+
+  <Target Name="KilnCompileMacShim" BeforeTargets="LinkNative" Condition="'$(KilnOs)' == 'osx'"
+          Inputs="$(KilnMacShimSource)" Outputs="$(KilnMacShimObject)">
+    <!-- -arch is explicit because the compiler otherwise targets the build machine, and the linker
+         silently skips an object of the wrong architecture -->
+    <Exec Command="clang++ -mmacosx-version-min=12.0 -arch $(KilnMacShimArch) -c -O2 -fPIC &quot;$(KilnMacShimSource)&quot; -o &quot;$(KilnMacShimObject)&quot;" />
+  </Target>
+
+  <Import Project="Proxy/ProxyExports.targets" Condition="'$(KilnOs)' == 'win'" />
+
+  <!--
+    The compiler writes the list of exported symbols itself, from the UnmanagedCallersOnly entry
+    points. Two details need correcting before the linker sees it:
+
+    Linux   The generated version script names its node "V1.0", which gives every symbol that
+            version. __libc_start_main must be unversioned or the dynamic linker will not accept
+            it in place of the C library's, so the node is made anonymous.
+    macOS   The symbols defined by the C++ shim are appended.
+
+    Both edits leave an already corrected file unchanged, because the compile step is skipped
+    when nothing changed and the file is then seen a second time.
+  -->
+  <Target Name="KilnCorrectExports" AfterTargets="IlcCompile" BeforeTargets="LinkNative"
+          Condition="'$(KilnOs)' != 'win' and Exists('$(ExportsFile)')">
+    <PropertyGroup>
+      <_KilnExportsText>$([System.IO.File]::ReadAllText('$(ExportsFile)'))</_KilnExportsText>
+      <_KilnExportsText Condition="'$(KilnOs)' == 'linux'">$([System.Text.RegularExpressions.Regex]::Replace('$(_KilnExportsText)', '^\s*[A-Za-z][\w.]*\s*\{', '{'))</_KilnExportsText>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(KilnOs)' == 'osx'">
+      <_KilnMissingShimExport Include="@(KilnMacShimExport)" Condition="!$(_KilnExportsText.Contains('%(Identity)'))" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(ExportsFile)" Lines="$(_KilnExportsText)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Condition="'$(KilnOs)' == 'linux'" />
+    <WriteLinesToFile File="$(ExportsFile)" Lines="@(_KilnMissingShimExport)" Overwrite="false"
+                      Condition="'@(_KilnMissingShimExport)' != ''" />
+  </Target>
+
+  <!-- Everything below produces the distributable layout and is skipped for a compile-only build -->
+
+  <Target Name="KilnPublishAfterBuild" AfterTargets="Build"
+          Condition="'$(KilnCompileOnly)' != 'true' and '$(NoBuild)' != 'true'">
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="Publish" Properties="NoBuild=true" />
+  </Target>
+
+  <Target Name="KilnStageBootstrap" AfterTargets="CopyNativeBinary">
+    <Copy SourceFiles="$(NativeBinary)" DestinationFiles="$(KilnDistDir)$(KilnBootstrapFileName)" />
+    <Copy SourceFiles="Entry/MacOS/kiln-launch.sh" DestinationFolder="$(KilnDistDir)" Condition="'$(KilnOs)' == 'osx'" />
+  </Target>
+
+  <ItemGroup>
+    <KilnNetStandardPatch Include="$(KilnRepoRoot)BaseLibs/NetStandardPatches/*" />
+    <KilnBleedingEdgePatch Include="$(KilnRepoRoot)BaseLibs/MonoBleedingEdgePatches/*" />
+    <KilnDocument Include="$(KilnRepoRoot)LICENSE.md;$(KilnRepoRoot)NOTICE.txt" />
+    <KilnThirdPartyLicence Include="$(KilnThirdPartyDir)native/*.LICENSE.md" />
+  </ItemGroup>
+
+  <Target Name="KilnStageDependencies" AfterTargets="Build" Condition="'$(KilnCompileOnly)' != 'true'">
+    <Copy SourceFiles="@(KilnNetStandardPatch)" DestinationFolder="$(KilnDepsDir)NetStandardPatches" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(KilnBleedingEdgePatch)" DestinationFolder="$(KilnDepsDir)MonoBleedingEdgePatches" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(KilnDocument)" DestinationFolder="$(KilnHomeDir)Documentation" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(KilnThirdPartyLicence)" DestinationFolder="$(KilnHomeDir)Documentation/ThirdParty" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Compares the public surface of two builds of an assembly, and checks that everything a compiled
+    consumer references still resolves. Used to keep the MelonLoader compatibility layer honest.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(KilnNativeTfm)</TargetFramework>
+    <AssemblyName>ApiDiff</AssemblyName>
+    <RootNamespace>Kiln.Tools.ApiDiff</RootNamespace>
+    <Nullable>disable</Nullable>
+    <OutputPath>$(KilnRepoRoot)artifacts/tools/ApiDiff/</OutputPath>
+    <!-- A build-machine tool: it runs on whatever the SDK runs on, not on the game's platform. -->
+    <RuntimeIdentifier></RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <UseAppHost>false</UseAppHost>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
+  </ItemGroup>
+
+</Project>
