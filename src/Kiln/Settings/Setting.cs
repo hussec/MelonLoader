@@ -93,7 +93,15 @@ public sealed class Setting<T> : Setting
 
     public override void Reset() => Value = Default;
 
-    internal override void Read(TomlValue stored) => Value = TomletMain.To<T>(stored);
+    internal override void Read(TomlValue stored)
+    {
+        // Tomlet will happily describe a whole array or table as text. Where a single piece of text
+        // belongs, that is a mistake in the file rather than a value worth keeping.
+        if (typeof(T) == typeof(string) && (stored is TomlArray || stored is TomlTable))
+            throw new FormatException("expected text, found " + (stored is TomlArray ? "an array" : "a table"));
+
+        Value = TomletMain.To<T>(stored);
+    }
 
     internal override TomlValue Write() => TomletMain.ValueFrom(_value);
 

@@ -83,6 +83,12 @@ internal sealed class SettingsFile
             if (!string.IsNullOrEmpty(folder) && !Directory.Exists(folder))
                 Directory.CreateDirectory(folder);
 
+            // Small tables would otherwise be squeezed onto one line, which loses the comments on
+            // their values and makes the file harder to edit by hand.
+            foreach (var entry in Document.Entries)
+                if (entry.Value is TomlTable section)
+                    section.ForceNoInline = true;
+
             // Our own write would otherwise come straight back through the watcher as an "edit".
             _ignoreChangesUntil = DateTime.UtcNow.AddSeconds(1);
             File.WriteAllText(Path, Document.SerializedValue);

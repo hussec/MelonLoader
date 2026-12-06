@@ -1,0 +1,18 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <!--
+    Settings shared by the example addons. A real mod lives in its own repository and references the
+    Kiln.dll from a game's Kiln/net35 (Mono games) or Kiln/net6 (Il2Cpp games) folder instead of the project.
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>$(KilnMonoTfm);$(KilnCoreClrTfm)</TargetFrameworks>
+    <OutputPath>$(KilnRepoRoot)artifacts/examples/$(Configuration)/$(MSBuildProjectName)/$(TargetFramework)/</OutputPath>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(KilnRepoRoot)src/Kiln/Kiln.csproj" Private="false" />
+    <PackageReference Include="HarmonyX" Version="$(HarmonyXVersion)" ExcludeAssets="runtime" />
+  </ItemGroup>
+</Project>
