@@ -1,0 +1,47 @@
+# Parts of MelonLoader.dll's public surface that Kiln's compatibility layer leaves out on purpose.
+#
+# Read by tools/ApiDiff (surface, with the omissions option). Anything the reference MelonLoader.dll
+# exposes that is neither reproduced nor listed here is reported as unexplained, and the layer is
+# not considered done while such entries exist. Format: pattern | reason. A pattern is a type name
+# (covering its nested types and members) or Type::member, with * for any run of characters.
+
+# ---- vendored third-party libraries -----------------------------------------------------------
+MelonLoader.ICSharpCode.* | Vendored SharpZipLib under MelonLoader's namespace. A private copy of a library, not loader API; mods that need zip support should ship their own.
+MelonLoader.TinyJSON.* | Vendored TinyJSON under MelonLoader's namespace. Json.NET ships beside the layer for mods that need JSON.
+Harmony.* | Source-compatibility shims for Harmony 1 (the old "Harmony" namespace). Mods written for Harmony 2 (HarmonyLib) are unaffected.
+MelonLoader.MelonBase::*Harmony.HarmonyInstance | Typed with the Harmony 1 shim above. MelonBase.HarmonyInstance (Harmony 2) is provided.
+
+# ---- device integration -----------------------------------------------------------------------
+MelonLoader.bHaptics | bHaptics haptic-suit integration. Out of scope for a mod loader; the vendor's own SDK serves mods that want it.
+
+# ---- the pre-0.3 API kept by MelonLoader for old mods -----------------------------------------
+MelonLoader.MelonModInfoAttribute | Pre-0.3 alias of MelonInfoAttribute. Mods carrying only this attribute are not recognised.
+MelonLoader.MelonPluginInfoAttribute | Pre-0.3 alias of MelonInfoAttribute.
+MelonLoader.MelonModGameAttribute | Pre-0.3 alias of MelonGameAttribute.
+MelonLoader.MelonPluginGameAttribute | Pre-0.3 alias of MelonGameAttribute.
+MelonLoader.MelonGameAttribute::*MelonModGameAttribute* | Overload taking the pre-0.3 attribute type.
+MelonLoader.MelonGameAttribute::*MelonPluginGameAttribute* | Overload taking the pre-0.3 attribute type.
+MelonLoader.MelonMod::*InfoAttribute* | Typed with the pre-0.3 attribute; MelonBase.Info is provided.
+MelonLoader.MelonMod::*GameAttributes* | Typed with the pre-0.3 attribute; MelonBase.Games is provided.
+MelonLoader.MelonPlugin::*InfoAttribute* | Typed with the pre-0.3 attribute; MelonBase.Info is provided.
+MelonLoader.MelonPlugin::*GameAttributes* | Typed with the pre-0.3 attribute; MelonBase.Games is provided.
+MelonLoader.MelonPrefs | Pre-0.3 settings API, superseded by MelonPreferences.
+MelonLoader.ModPrefs | Pre-0.2 settings API, superseded by MelonPreferences.
+MelonLoader.MelonModLogger | Pre-0.3 logging API, superseded by MelonLogger.
+MelonLoader.MelonConsole | Pre-0.3 console API; every member is a stub in MelonLoader itself.
+MelonLoader.MelonLoaderBase | Pre-0.3 static facade over MelonHandler and MelonUtils.
+MelonLoader.Main | Pre-0.3 static facade over the mod lists.
+MelonLoader.Imports | Pre-0.3 facade over the native bootstrap.
+MelonLoader.BuildInfo | Pre-0.3 location of the loader's name and version; MelonLoader.Properties.BuildInfo is provided.
+MelonLoader.MonoInternals.* | Pre-0.6 names for the assembly resolver and Mono runtime bindings; MelonLoader.Resolver is provided.
+
+# ---- loader plumbing with no meaning outside MelonLoader --------------------------------------
+MelonLoader.InternalUtils.MonoCoreEntrypoint | The entry point MelonLoader's native bootstrap calls. Kiln has its own bootstrap contract.
+MelonLoader.Utils.MonoLibrary | Raw bindings to Mono's embedding API for MelonLoader's own start-up.
+MelonLoader.CoreClrUtils.* | Native stack walker tied to MelonLoader's bootstrap. Kiln has its own diagnostics.
+MelonLoader.NativeUtils.PEParser.* | Windows PE header structures and export lookup used by MelonLoader's own fixes. NativeLibrary.GetExport covers looking up exports of a loaded module.
+
+# ---- deliberate differences in constant values ------------------------------------------------
+MelonLoader.Properties.BuildInfo::F:Author* | The constant names the loader's real author, which here is the Kiln project.
+MelonLoader.Properties.BuildInfo::F:Company* | The constant holds the original project's community link; here it names Kiln.
+MelonLoader.Properties.BuildInfo::F:Description* | The constant describes this assembly: a compatibility layer, not the original loader.

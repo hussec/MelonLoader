@@ -20,6 +20,12 @@ internal sealed class SurfaceDiff
     public int MembersTotal, MembersMatched, MembersOmitted, MembersWrong;
     public int ExtraTypes, ExtraMembers;
 
+    /// <summary>
+    /// How much of the reference surface is third-party library types it merely forwards. Reported
+    /// separately so the totals do not flatter the part that had to be written.
+    /// </summary>
+    public int ForwardedTypes, ForwardedMembers;
+
     public readonly List<Finding> Findings = new List<Finding>();
     public readonly List<string> Extras = new List<string>();
 
@@ -31,6 +37,11 @@ internal sealed class SurfaceDiff
         {
             diff.TypesTotal++;
             diff.MembersTotal += type.Members.Count;
+            if (type.ForwardedTo != null)
+            {
+                diff.ForwardedTypes++;
+                diff.ForwardedMembers += type.Members.Count;
+            }
 
             if (!candidate.Types.TryGetValue(type.Name, out var other))
             {
@@ -149,6 +160,7 @@ internal sealed class SurfaceDiff
         text.AppendLine(label);
         text.AppendLine("  types:   " + TypesTotal + " in original, " + TypesMatched + " matched, " + TypesOmitted + " deliberately omitted, " + TypesWrong + " unexplained");
         text.AppendLine("  members: " + MembersTotal + " in original, " + MembersMatched + " matched, " + MembersOmitted + " deliberately omitted, " + MembersWrong + " unexplained");
+        text.AppendLine("  of the original's surface, " + ForwardedTypes + " types and " + ForwardedMembers + " members are library types it forwards (Harmony, Cecil, MonoMod, Tomlet)");
         text.Append("  shim-only: " + ExtraTypes + " types, " + ExtraMembers + " members");
         return text.ToString();
     }

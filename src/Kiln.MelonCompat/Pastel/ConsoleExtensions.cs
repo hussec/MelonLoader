@@ -63,6 +63,6 @@ public static class ConsoleExtensions
     {
         hex = (hex ?? "").Trim().TrimStart('#');
         int rgb = int.Parse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-        return ColorARGB.FromArgb(255, (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
+        return ColorARGB.FromArgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
     }
 }

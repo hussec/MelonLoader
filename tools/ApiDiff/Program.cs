@@ -113,6 +113,8 @@ internal static class Program
         text.AppendLine("| Types | " + diff.TypesTotal + " | " + diff.TypesMatched + " | " + diff.TypesOmitted + " | " + diff.TypesWrong + " |");
         text.AppendLine("| Members | " + diff.MembersTotal + " | " + diff.MembersMatched + " | " + diff.MembersOmitted + " | " + diff.MembersWrong + " |");
         text.AppendLine();
+        text.AppendLine("Of the original's surface, " + diff.ForwardedTypes + " types and " + diff.ForwardedMembers + " members are library types that MelonLoader.dll forwards to Harmony, Cecil, MonoMod and Tomlet. The layer forwards the same names to the copies Kiln ships, and they are compared member by member like everything else.");
+        text.AppendLine();
         text.AppendLine("| Omitted (pattern) | Types | Members | Why |");
         text.AppendLine("|---|---:|---:|---|");
         foreach (var rule in omissions.Rules)

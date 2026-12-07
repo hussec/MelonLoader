@@ -70,6 +70,8 @@ public static class SteamManifestReader
         return null;
     }
 
+    // Only reached on Windows: GetInstallPathFromAppId turns every other platform away first.
+#pragma warning disable CA1416
     private static string SteamFolder()
     {
         try
@@ -83,4 +85,5 @@ public static class SteamManifestReader
             return null;
         }
     }
+#pragma warning restore CA1416
 }

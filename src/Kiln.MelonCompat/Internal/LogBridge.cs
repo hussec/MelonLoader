@@ -1,5 +1,6 @@
 using System;
 using System.Reflection;
+using Kiln.Hosting;
 using Kiln.Logging;
 using MelonLoader;
 using MelonLoader.Logging;

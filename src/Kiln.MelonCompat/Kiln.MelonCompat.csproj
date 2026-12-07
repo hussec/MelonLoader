@@ -15,6 +15,7 @@
     <DebugType>portable</DebugType>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <GenerateDependencyFile>false</GenerateDependencyFile>
+    <GenerateRuntimeConfigurationFiles>false</GenerateRuntimeConfigurationFiles>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <!-- CS1591: the reproduced API is documented where behaviour differs, not member by member.
          CS0618/CS0612: the reproduced API includes members the original itself marks obsolete.

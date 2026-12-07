@@ -21,7 +21,7 @@ public partial class MelonLogger
     public static readonly ColorARGB DefaultMelonColor = ColorARGB.From(Argb.Sky);
 
     /// <summary>The colour of ordinary log text. Kiln's default, not MelonLoader's.</summary>
-    public static readonly ColorARGB DefaultTextColor = ColorARGB.From(Log.DefaultText);
+    public static readonly ColorARGB DefaultTextColor = ColorARGB.From(Kiln.Logging.Log.DefaultText);
 
     public MelonLogger() { }
 

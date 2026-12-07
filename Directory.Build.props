@@ -99,9 +99,10 @@
     <!-- The Kiln/ directory inside it -->
     <KilnHomeDir>$(KilnDistDir)Kiln/</KilnHomeDir>
     <KilnDepsDir>$(KilnHomeDir)Dependencies/</KilnDepsDir>
-    <BaseIntermediateOutputPath>$(KilnRepoRoot)artifacts/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
-    <!-- One intermediate folder per target and framework: the two builds of a multi-targeted project
-         must not share object files, and neither must builds for different systems. -->
-    <IntermediateOutputPath>$(BaseIntermediateOutputPath)$(Configuration)/$(KilnRid)/$(TargetFramework)/</IntermediateOutputPath>
+    <!-- One intermediate tree per target system, restore results included, so building for another
+         system never disturbs this one. Inside it, one folder per framework: the two builds of a
+         multi-targeted project must not share object files. -->
+    <BaseIntermediateOutputPath>$(KilnRepoRoot)artifacts/obj/$(MSBuildProjectName)/$(KilnRid)/</BaseIntermediateOutputPath>
+    <IntermediateOutputPath>$(BaseIntermediateOutputPath)$(Configuration)/$(TargetFramework)/</IntermediateOutputPath>
   </PropertyGroup>
 </Project>

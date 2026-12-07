@@ -16,6 +16,7 @@ using Kiln.Native;
 using MelonLoader.InternalUtils;
 using MelonLoader.Utils;
 using MonoMod.Utils;
+using Platform = Kiln.Platform;
 
 namespace MelonLoader;
 

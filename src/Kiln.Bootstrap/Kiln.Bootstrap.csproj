@@ -30,8 +30,6 @@
     <!-- Dobby and nethost are C++ -->
     <LinkStandardCPlusPlusLibrary>true</LinkStandardCPlusPlusLibrary>
 
-    <!-- One intermediate tree per target, so switching KilnRid never mixes object files -->
-    <IntermediateOutputPath>$(BaseIntermediateOutputPath)$(Configuration)/$(KilnRid)/</IntermediateOutputPath>
     <OutputPath>$(KilnRepoRoot)artifacts/bin/$(MSBuildProjectName)/$(Configuration)/$(KilnRid)/</OutputPath>
     <PublishDir>$(OutputPath)publish/</PublishDir>
 
