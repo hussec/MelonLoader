@@ -33,9 +33,9 @@ jobs:
             10.0.x
             6.0.x
 
-      - name: Install the Mono runtime for the smoke test
+      - name: Install the Mono runtime for the compatibility and smoke tests
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y mono-runtime
+        run: sudo apt-get update && sudo apt-get install -y mono-runtime libmono-2.0-dev
 
       - name: Build and test
         run: ./build.sh -r ${{ matrix.rid }} --test

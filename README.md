@@ -12,7 +12,7 @@ Kiln is a rewrite of [MelonLoader](https://github.com/LavaGang/MelonLoader) with
 and plugins built for MelonLoader still load through a compatibility layer.
 
 > **Status: 0.1.0, not yet released.** Kiln builds and passes its tests on Linux. It has not been
-> run against a wide range of real games yet. See [What has been tested](#what-has-been-tested).
+> run inside a real Unity game yet. See [What has been tested](#what-has-been-tested).
 
 ## Installing into a game
 
