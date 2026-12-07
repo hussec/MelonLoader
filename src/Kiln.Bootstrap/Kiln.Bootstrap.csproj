@@ -159,8 +159,8 @@
   </Target>
 
   <ItemGroup>
-    <KilnNetStandardPatch Include="$(KilnRepoRoot)BaseLibs/NetStandardPatches/*" />
-    <KilnBleedingEdgePatch Include="$(KilnRepoRoot)BaseLibs/MonoBleedingEdgePatches/*" />
+    <KilnNetStandardPatch Include="$(KilnThirdPartyDir)BaseLibs/NetStandardPatches/*" />
+    <KilnBleedingEdgePatch Include="$(KilnThirdPartyDir)BaseLibs/MonoBleedingEdgePatches/*" />
     <KilnDocument Include="$(KilnRepoRoot)LICENSE.md;$(KilnRepoRoot)NOTICE.txt" />
     <KilnThirdPartyLicence Include="$(KilnThirdPartyDir)native/*.LICENSE.md" />
   </ItemGroup>

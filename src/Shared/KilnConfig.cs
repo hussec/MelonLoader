@@ -179,9 +179,19 @@ public sealed class KilnConfig
     // The bootstrap owns the configuration. It passes the effective values across as text:
     // the base directory on the first line, the TOML document after it.
 
+#if NET
+    // Tomlet reads these types through reflection. The bootstrap, the only ahead-of-time compiled
+    // user, keeps them alive with a trimmer descriptor, and its smoke test covers the round trip.
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050")]
+#endif
     internal string ToHandoff()
         => BaseDirectory + "\n" + TomletMain.TomlStringFrom(this);
 
+#if NET
+    // Tomlet reads these types through reflection. The bootstrap, the only ahead-of-time compiled
+    // user, keeps them alive with a trimmer descriptor, and its smoke test covers the round trip.
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050")]
+#endif
     internal static KilnConfig FromHandoff(string handoff)
     {
         if (string.IsNullOrEmpty(handoff))
