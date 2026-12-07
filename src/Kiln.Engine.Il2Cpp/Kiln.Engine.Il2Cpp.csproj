@@ -11,7 +11,7 @@
     <OutputPath>$(KilnDepsDir)Engine/</OutputPath>
     <DebugType>portable</DebugType>
     <DefineConstants>$(DefineConstants);IL2CPP</DefineConstants>
-    <!-- Everything this module depends on already ships beside Kiln.dll; only our own DLL belongs in Engine/. -->
+    <!-- Everything this module depends on already ships beside Kiln.dll. Only our own DLL belongs in Engine/. -->
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <GenerateDependencyFile>false</GenerateDependencyFile>
   </PropertyGroup>
@@ -32,10 +32,9 @@
 
   <ItemGroup>
     <ProjectReference Include="../Kiln/Kiln.csproj" Private="false" />
-    <PackageReference Include="HarmonyX" Version="$(HarmonyXVersion)" ExcludeAssets="runtime" />
-    <PackageReference Include="Samboy063.Tomlet" Version="$(TomletVersion)" ExcludeAssets="runtime" />
-    <PackageReference Include="Il2CppInterop.Common" Version="$(Il2CppInteropVersion)" ExcludeAssets="runtime" />
-    <PackageReference Include="Il2CppInterop.Runtime" Version="$(Il2CppInteropVersion)" ExcludeAssets="runtime" />
+    <PackageReference Include="HarmonyX" Version="$(HarmonyXVersion)" />
+    <PackageReference Include="Samboy063.Tomlet" Version="$(TomletVersion)" />
+    <PackageReference Include="Il2CppInterop.Runtime" Version="$(Il2CppInteropVersion)" />
   </ItemGroup>
 
 </Project>

@@ -15,25 +15,35 @@ namespace Kiln.Engine;
 /// is served first, the game's own behaviours come before mods hear about the frame.
 /// </summary>
 /// <remarks>
-/// Transform.SetAsLastSibling is never called directly. Not every engine version has it, and a method
-/// with a direct call to something missing cannot be compiled at all, which would take the whole frame
-/// callback down with it. It is looked up once instead, and if it cannot be found, or stops working,
-/// Kiln says so a single time and leaves the order alone from then on.
+/// Transform.SetAsLastSibling is reached through a delegate resolved on first use, never called from the
+/// frame callback itself. Not every engine version has the method, and code that calls something missing
+/// cannot be compiled at all, which would take the whole frame callback down with it. If the method
+/// cannot be found, or stops working, Kiln says so a single time and leaves the order alone from then on.
 /// </remarks>
 internal static class SiblingOrder
 {
     private static Action<Transform> s_move;
+    private static Transform s_held;
     private static bool s_givenUp;
 
-    internal static void MoveToEnd(Transform transform)
+    /// <summary>Puts <paramref name="transform"/> in last place and makes it the one <see cref="Reassert"/> keeps there.</summary>
+    internal static void Hold(Transform transform)
     {
-        if (s_givenUp)
+        s_held = transform;
+        Reassert();
+    }
+
+    /// <summary>Moves the held transform back to the end. Cheap enough to call every frame.</summary>
+    internal static void Reassert()
+    {
+        // A plain reference test: whoever calls this is the behaviour sitting on that very object.
+        if (s_givenUp || ReferenceEquals(s_held, null))
             return;
 
         try
         {
             s_move ??= Resolve();
-            s_move(transform);
+            s_move(s_held);
         }
         catch (Exception failure)
         {

@@ -1,0 +1,66 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Kiln's compatibility layer for mods and plugins that were compiled against MelonLoader.
+
+    The assembly is deliberately named MelonLoader: existing mods reference that name, and Kiln's
+    resolver hands them this file from Kiln/<runtime>/Extensions. It reproduces MelonLoader's public
+    API and implements it on top of Kiln. It is not MelonLoader and contains none of its loader.
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>$(KilnMonoTfm);$(KilnCoreClrTfm)</TargetFrameworks>
+    <AssemblyName>MelonLoader</AssemblyName>
+    <RootNamespace>MelonLoader</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <DebugType>portable</DebugType>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <!-- CS1591: the reproduced API is documented where behaviour differs, not member by member.
+         CS0618/CS0612: the reproduced API includes members the original itself marks obsolete.
+         CS0067: some reproduced events exist for binding only and are never raised. -->
+    <NoWarn>$(NoWarn);CS1591;CS1573;CS0618;CS0612;CS0067</NoWarn>
+  </PropertyGroup>
+
+  <!--
+    The version of the MelonLoader API this layer reproduces. It becomes the assembly version, which is
+    what BuildInfo.Version reports and what [VerifyLoaderVersion] on a mod is compared against.
+    Kiln's own version travels in the informational version.
+  -->
+  <PropertyGroup>
+    <MelonApiVersion>0.7.4</MelonApiVersion>
+    <Version>$(MelonApiVersion)</Version>
+    <AssemblyVersion>$(MelonApiVersion).0</AssemblyVersion>
+    <FileVersion>$(MelonApiVersion).0</FileVersion>
+    <InformationalVersion>$(MelonApiVersion)+kiln.$(KilnVersion)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>Kiln - MelonLoader compatibility layer</Product>
+    <AssemblyTitle>MelonLoader API compatibility layer for Kiln</AssemblyTitle>
+    <Description>Lets mods and plugins built for the MelonLoader $(MelonApiVersion) API run on Kiln. A reimplementation of that API on top of Kiln; not the original loader.</Description>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(TargetFramework)' == '$(KilnMonoTfm)'">
+    <OutputPath>$(KilnHomeDir)$(KilnMonoFolder)/Extensions/</OutputPath>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(TargetFramework)' == '$(KilnCoreClrTfm)'">
+    <OutputPath>$(KilnHomeDir)$(KilnCoreClrFolder)/Extensions/</OutputPath>
+  </PropertyGroup>
+
+  <!--
+    Kiln.dll and the libraries it ships (Harmony, MonoMod, Cecil, Tomlet, ...) already sit one folder up,
+    so they are compiled against but never copied here.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="../Kiln/Kiln.csproj" Private="false" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <!-- Many existing mods assume the loader provides Json.NET, so it ships beside the layer. -->
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == '$(KilnMonoTfm)'">
+    <Reference Include="System.Drawing" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Checks for the parts of the interop generator that need neither a game nor the internet.
+    Plain console runner: exits non-zero when any check fails.
+
+      dotnet build tests/Il2CppGenerator.Tests -c Release
+      dotnet artifacts/tests/Kiln.Il2CppGenerator.Tests/Kiln.Il2CppGenerator.Tests.dll
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(KilnCoreClrTfm)</TargetFramework>
+    <AssemblyName>Kiln.Il2CppGenerator.Tests</AssemblyName>
+    <RootNamespace>Kiln.Il2CppGenerator.Tests</RootNamespace>
+    <OutputPath>$(KilnRepoRoot)artifacts/tests/Kiln.Il2CppGenerator.Tests/</OutputPath>
+    <RollForward>Major</RollForward>
+    <SelfContained>false</SelfContained>
+    <UseAppHost>false</UseAppHost>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(KilnRepoRoot)src/Kiln/Kiln.csproj" />
+    <ProjectReference Include="$(KilnRepoRoot)src/Kiln.Il2CppGenerator/Kiln.Il2CppGenerator.csproj" />
+  </ItemGroup>
+
+  <!-- The real Il2CppInterop reader is used to confirm that the documented rename map format is the one it accepts. -->
+  <ItemGroup>
+    <PackageReference Include="Il2CppInterop.Generator" Version="$(Il2CppInteropVersion)" />
+  </ItemGroup>
+
+</Project>

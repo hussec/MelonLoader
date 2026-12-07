@@ -11,14 +11,12 @@ internal static unsafe partial class PlayerLogMirror
     private const int FormatBufferSize = 8 * 1024;
 
     // How a va_list travels as an argument decides whether it can be read twice. Where it is a
-    // record passed by reference, printing through it uses it up, so the mirror formats from a copy.
+    // record passed by reference, printing through it uses it up, so the mirror formats from a
+    // copy. Elsewhere it is a plain pointer passed by value and the callee advances its own copy.
 #if X64
     private const int VaListRecordSize = 24;
 #elif ARM64 && LINUX
     private const int VaListRecordSize = 32;
-#else
-    // A plain pointer passed by value: the callee advances its own copy.
-    private const int VaListRecordSize = 0;
 #endif
 
     private static nint s_playerLog;
@@ -80,13 +78,13 @@ internal static unsafe partial class PlayerLogMirror
         if (!toPlayerLog && !toConsole)
             return Libc.VFPrintF(stream, format, arguments);
 
-        byte* record = stackalloc byte[32];
+#if X64 || (ARM64 && LINUX)
+        byte* record = stackalloc byte[VaListRecordSize];
+        Buffer.MemoryCopy((void*)arguments, record, VaListRecordSize, VaListRecordSize);
+        nint spare = (nint)record;
+#else
         nint spare = arguments;
-        if (VaListRecordSize != 0)
-        {
-            Buffer.MemoryCopy((void*)arguments, record, 32, VaListRecordSize);
-            spare = (nint)record;
-        }
+#endif
 
         byte* text = stackalloc byte[FormatBufferSize];
         int length = Libc.VSNPrintF(text, FormatBufferSize, format, spare);

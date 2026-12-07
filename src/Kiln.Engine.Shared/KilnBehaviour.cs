@@ -47,7 +47,7 @@ internal sealed class KilnBehaviour : MonoBehaviour
         s_current = (KilnBehaviour)carrier.AddComponent(typeof(KilnBehaviour));
 #endif
 
-        SiblingOrder.MoveToEnd(carrier.transform);
+        SiblingOrder.Hold(carrier.transform);
         CoroutineRunner.Adopt(s_current);
     }
 
@@ -62,7 +62,7 @@ internal sealed class KilnBehaviour : MonoBehaviour
         if (!IsCurrent(this))
             return;
 
-        SiblingOrder.MoveToEnd(transform);
+        SiblingOrder.Reassert();
 
         // A replacement instance starts too, but the game only has one first frame.
         if (s_firstFrameReported)
@@ -81,7 +81,7 @@ internal sealed class KilnBehaviour : MonoBehaviour
         s_quitRequested = false;
 
         // New root objects are added after ours, so the last place has to be reclaimed every frame.
-        SiblingOrder.MoveToEnd(transform);
+        SiblingOrder.Reassert();
 
         SceneWatcher.Tick();
         EngineConnector.Host.Update();

@@ -28,18 +28,13 @@ internal static unsafe class ProxyForwarder
         if (real == 0)
             return;
 
-        // The names are stored back to back, each ending in a NUL, so they can be handed to
-        // GetProcAddress as they are. Only the ones this particular DLL has resolve.
-        fixed (byte* names = ProxyStubs.ExportNames)
+        // Every stub is tried; only the names this particular DLL exports resolve.
+        foreach (string name in ProxyStubs.ExportNames)
         {
-            byte* end = names + ProxyStubs.ExportNames.Length;
-            for (byte* name = names; name < end; name += NativeText.SpanOf(name).Length + 1)
-            {
-                nint target = Win32.GetProcAddress(real, name);
-                nint stub = target == 0 ? 0 : Win32.GetProcAddress(self, name);
-                if (stub != 0)
-                    WriteJump(stub, target);
-            }
+            nint target = Win32.GetProcAddress(real, name);
+            nint stub = target == 0 ? 0 : Win32.GetProcAddress(self, name);
+            if (stub != 0)
+                WriteJump(stub, target);
         }
     }
 
@@ -56,13 +51,14 @@ internal static unsafe class ProxyForwarder
         if (!string.IsNullOrEmpty(ownFolder))
         {
             string local = Path.Combine(ownFolder, library + LocalCopySuffix + ".dll");
-            if (File.Exists(local) && NativeLibrary.TryLoad(local, out nint localCopy))
+            nint localCopy = File.Exists(local) ? Win32.LoadLibrary(local) : 0;
+            if (localCopy != 0)
                 return localCopy;
         }
 
         // A full path, so the loader does not simply hand back this very module.
         string system = Path.Combine(Environment.SystemDirectory, library + ".dll");
-        return File.Exists(system) && NativeLibrary.TryLoad(system, out nint systemCopy) ? systemCopy : 0;
+        return File.Exists(system) ? Win32.LoadLibrary(system) : 0;
     }
 
     private static void WriteJump(nint stub, nint target)

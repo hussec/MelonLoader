@@ -57,22 +57,17 @@ internal static class SceneWatcher
 
     private static Type FindSceneManager()
     {
-        // Engines from 2017.2 on keep it in the core module; before that everything was one assembly.
-        foreach (var assemblyName in new[] { "UnityEngine.CoreModule", "UnityEngine" })
+        // SceneManager has always lived beside UnityEngine.Object: in the one engine assembly of old,
+        // in the core module since the engine was split up. Asking for the assembly that really defines
+        // Object finds the right one without knowing which of those worlds this is.
+        try
         {
-            try
-            {
-                var type = Assembly.Load(assemblyName).GetType(SceneManagerName, false);
-                if (type != null)
-                    return type;
-            }
-            catch (Exception)
-            {
-                // No assembly of that name in this game; the other candidate may still exist.
-            }
+            return typeof(UnityEngine.Object).Assembly.GetType(SceneManagerName, false);
         }
-
-        return null;
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     private static MethodInfo FindNotifier(Type manager, string name)

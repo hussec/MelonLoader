@@ -6,7 +6,7 @@
     name is the DLL being stood in for. Names shared by several DLLs sit in Exports/_shared.txt.
 
     From those lists this file generates
-      - ProxyStubs.g.cs: one empty exported method per name (KilnStub_<name>), plus the tables
+      - ProxyStubs.g.cs: one empty exported method per name (KilnStub_<name>), plus the lists
         ProxyForwarder walks at start-up to turn each stub into a jump to the real function;
       - the module definition file entries that publish each stub under its real name.
 
@@ -38,20 +38,24 @@
 
     <PropertyGroup>
       <_KilnProxyLibraries>@(KilnProxyList->'&quot;%(Filename)&quot;', ', ')</_KilnProxyLibraries>
-      <_KilnProxyNameBlob>@(_KilnProxyExport->'%(Identity)\0', '')</_KilnProxyNameBlob>
+      <_KilnProxyExports>@(_KilnProxyExport->'&quot;%(Identity)&quot;', ', ')</_KilnProxyExports>
     </PropertyGroup>
 
-    <!-- %3B is a semicolon; a literal one would split the line into two items -->
+    <!--
+      Three things to know about these lines: %3B is a semicolon (a literal one would start a new
+      item), leading spaces are dropped, and a line containing * or ? would be taken for a file
+      pattern - so the generated file is flat and its header avoids both characters.
+    -->
     <ItemGroup>
-      <_KilnStubLine Include="// &lt;auto-generated&gt; Written by Proxy/ProxyExports.targets from Proxy/Exports/*.txt. &lt;/auto-generated&gt;" />
+      <_KilnStubLine Include="// &lt;auto-generated&gt; Written by Proxy/ProxyExports.targets from the lists in Proxy/Exports. &lt;/auto-generated&gt;" />
       <_KilnStubLine Include="namespace Kiln.Bootstrap.Proxy" />
       <_KilnStubLine Include="{" />
-      <_KilnStubLine Include="    internal static class ProxyStubs" />
-      <_KilnStubLine Include="    {" />
-      <_KilnStubLine Include="        internal static readonly string[] Libraries = [$(_KilnProxyLibraries)]%3B" />
-      <_KilnStubLine Include="        internal static System.ReadOnlySpan&lt;byte&gt; ExportNames => &quot;$(_KilnProxyNameBlob)&quot;u8%3B" />
-      <_KilnStubLine Include="@(_KilnProxyExport->'        [System.Runtime.InteropServices.UnmanagedCallersOnly(EntryPoint = &quot;KilnStub_%(Identity)&quot;)] private static void Stub_%(Identity)() { }')" />
-      <_KilnStubLine Include="    }" />
+      <_KilnStubLine Include="internal static class ProxyStubs" />
+      <_KilnStubLine Include="{" />
+      <_KilnStubLine Include="internal static readonly string[] Libraries = [$(_KilnProxyLibraries)]%3B" />
+      <_KilnStubLine Include="internal static readonly string[] ExportNames = [$(_KilnProxyExports)]%3B" />
+      <_KilnStubLine Include="@(_KilnProxyExport->'[System.Runtime.InteropServices.UnmanagedCallersOnly(EntryPoint = &quot;KilnStub_%(Identity)&quot;)] private static void Stub_%(Identity)() { }')" />
+      <_KilnStubLine Include="}" />
       <_KilnStubLine Include="}" />
     </ItemGroup>
 
@@ -74,7 +78,7 @@
       <_KilnDefText>$([System.Text.RegularExpressions.Regex]::Replace('$(_KilnDefText)', '(?m)^([ \t]*)KilnStub_(\w+)[ \t]*(\r?)$', '$1$2=KilnStub_$2$3'))</_KilnDefText>
       <_KilnDefText>$([System.Text.RegularExpressions.Regex]::Replace('$(_KilnDefText)', '(?m)^[ \t]*DllProcessAttach[ \t]*\r?\n', ''))</_KilnDefText>
     </PropertyGroup>
-    <WriteLinesToFile File="$(ExportsFile)" Lines="$([MSBuild]::Escape('$(_KilnDefText)'))" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <WriteLinesToFile File="$(ExportsFile)" Lines="$(_KilnDefText)" Overwrite="true" WriteOnlyWhenDifferent="true" />
   </Target>
 
 </Project>

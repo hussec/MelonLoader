@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A test double for Kiln.NativeHost, used by tests/smoke/run.sh to check that the bootstrap can
+    start CoreCLR and call into it. It carries the real assembly name because that is what the
+    bootstrap looks for, but targets whichever runtime the SDK on this machine brings along
+    rather than .NET 6, so the test needs nothing installed beyond the SDK.
+  -->
+  <PropertyGroup>
+    <TargetFramework>$(KilnNativeTfm)</TargetFramework>
+    <AssemblyName>Kiln.NativeHost</AssemblyName>
+    <RootNamespace>Kiln.NativeHost</RootNamespace>
+    <Nullable>enable</Nullable>
+    <!-- Makes the SDK write Kiln.NativeHost.runtimeconfig.json for a library -->
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+</Project>

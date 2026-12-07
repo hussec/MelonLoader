@@ -102,7 +102,7 @@
     <!-- Nothing in the managed code refers to the interposers, so the linker has to be told to keep them -->
     <KilnMacShimSymbol Include="_KilnOnSetRlimit;_KilnOnDlsym" />
     <!-- Called from the managed half and, for the JIT copy, by the managed core -->
-    <KilnMacShimExport Include="_kiln_macos_register_dlsym;_kiln_macos_real_dlsym;_kiln_macos_jit_copy" />
+    <KilnMacShimExport Include="_kiln_macos_register_dlsym;_kiln_macos_real_dlsym;_kiln_jit_copy" />
     <LinkerArg Include="@(KilnMacShimSymbol->'-Wl,-u,%(Identity)')" />
     <LinkerArg Include="@(KilnMacShimExport->'-Wl,-u,%(Identity)')" />
   </ItemGroup>
