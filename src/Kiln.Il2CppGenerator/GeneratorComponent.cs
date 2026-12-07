@@ -37,6 +37,13 @@ internal sealed class GeneratorComponent : IInteropGenerator
                 Log.Error(failure.Advice);
             return false;
         }
+        catch (Exception problem) when (problem is IOException || problem is UnauthorizedAccessException)
+        {
+            // A read-only install, a full disk or a file held open by another program: the user's to fix, not a bug.
+            Log.Error("The interop assembly generator could not read or write one of its files: " + problem.Message);
+            Log.Error("Check that " + Paths.HomeDirectory + " is writable, that the disk is not full, and that security software is not blocking it. Then start the game again.");
+            return false;
+        }
         catch (Exception unexpected)
         {
             Log.Error("The interop assembly generator ran into a problem it did not expect. This is a bug in " + KilnInfo.Name + "; please report it with this log.", unexpected);

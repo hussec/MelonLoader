@@ -13,6 +13,8 @@
 # A second copy of the game in artifacts/smoke/il2cpp/ plays an Il2Cpp title (GameAssembly.so in
 # place of Mono). Its Kiln/net6 folder is filled with a test double of the managed host
 # (HostDouble/), so that part checks the bootstrap's CoreCLR hosting and never the real host.
+# It needs a .NET 6 runtime: the one DOTNET_ROOT points at, else the private one that
+# tools/net6-runtime.sh assembles under artifacts/dotnet6.
 #
 # Needs: cc, a Mono runtime (libmonosgen-2.0.so.1 and its class libraries; on Debian/Ubuntu
 # "apt-get install mono-runtime"), the .NET SDK, and a built bootstrap:
@@ -61,11 +63,12 @@ debug_port=$((20000 + RANDOM % 20000))
 
 run_game() {
     # $1 = name of the transcript, remaining arguments = game arguments and VAR=value settings.
-    # The game started is the copy in $stage.
+    # The game started is the copy in $stage. DOTNET_ROOT is taken away so that each run states
+    # for itself where a .NET runtime may be found.
     local transcript="$stage/$1.out"
     shift
     set +e
-    (cd "$stage" && env LD_PRELOAD="$stage/Kiln.Bootstrap.so" "$@") >"$transcript" 2>&1
+    (cd "$stage" && env -u DOTNET_ROOT LD_PRELOAD="$stage/Kiln.Bootstrap.so" "$@") >"$transcript" 2>&1
     status=$?
     set -e
 }
@@ -135,8 +138,9 @@ mkdir -p "$stage"
 cp -r "$game/FakeGame" "$game/UnityPlayer.so" "$game/Kiln.Bootstrap.so" "$here/FakeGame_Data" "$stage/"
 cc -O1 -Wall -Wextra -shared -fPIC "$here/GameAssembly.c" -o "$stage/GameAssembly.so"
 latest="$stage/Kiln/Latest.log"
+il2cpp="FAKEGAME_IL2CPP=$stage/GameAssembly.so"
 
-run_game bare FAKEGAME_IL2CPP="$stage/GameAssembly.so" ./FakeGame --kiln.debug
+run_game bare "$il2cpp" ./FakeGame --kiln.debug
 expect "without the managed host the game still runs (code $status)" '[ "$status" -eq 0 ]'
 expect "il2cpp_init was answered with the bootstrap's own" 'grep -q "look-up of il2cpp_init" "$latest"'
 expect "the missing host files are reported" 'grep -q "/Kiln/net6/Kiln.NativeHost.runtimeconfig.json. is missing" "$latest"'
@@ -144,28 +148,44 @@ expect "the missing host files are reported" 'grep -q "/Kiln/net6/Kiln.NativeHos
 dotnet build "$here/HostDouble/HostDouble.csproj" -c Release -o "$stage/Kiln/net6" --nologo -v quiet >"$stage/hostdouble-build.out" 2>&1 \
     || { cat "$stage/hostdouble-build.out"; fail "the host double builds"; }
 
-run_game hosted FAKEGAME_IL2CPP="$stage/GameAssembly.so" ./FakeGame --kiln.debug
+dotnet6="${DOTNET_ROOT:-}"
+if [ ! -d "$dotnet6/shared/Microsoft.NETCore.App" ] || ! ls "$dotnet6/shared/Microsoft.NETCore.App" | grep -q '^6\.'; then
+    dotnet6="$("$repo/tools/net6-runtime.sh" 2>"$stage/net6-runtime.out" || true)"
+fi
+expect "a .NET 6 runtime is available for the hosting checks ('$dotnet6')" '[ -n "$dotnet6" ] && [ -d "$dotnet6/host/fxr" ]'
+
+run_game hosted "$il2cpp" DOTNET_ROOT="$dotnet6" ./FakeGame --kiln.debug
 sed 's/^/    | /' "$stage/hosted.out"
 expect "with the host double the game exits with code 0 (got $status)" '[ "$status" -eq 0 ]'
-expect "a .NET runtime was found and named in the log" 'grep -q "\[Kiln.Bootstrap\] .NET runtime: " "$latest"'
-expect "the host was booted and could call back into the bootstrap" 'grep -Eq "\[HostDouble\] booted on .NET [0-9]+; the configuration is [1-9][0-9]* characters long$" "$latest"'
+expect "the runtime named by DOTNET_ROOT was used and the log says so" 'grep -q "\[Kiln.Bootstrap\] .NET runtime: .$dotnet6. (from the DOTNET_ROOT variable)" "$latest"'
+expect "the host was booted on .NET 6 and could call back into the bootstrap" 'grep -Eq "\[HostDouble\] booted on .NET 6; the configuration is [1-9][0-9]* characters long$" "$latest"'
 expect "the host was told to start exactly once, after booting" '[ "$(grep -c "\[HostDouble\] told to start$" "$latest")" -eq 1 ] && [ "$(grep -n "HostDouble" "$latest" | tail -1 | grep -c "told to start")" -eq 1 ]'
 expect "every engine invocation still reached the game" 'grep -q "UnityPlayer: 3 methods invoked" "$stage/hosted.out"'
 
-run_game refused FAKEGAME_IL2CPP="$stage/GameAssembly.so" FAKEHOST_REFUSE=1 ./FakeGame
+run_game refused "$il2cpp" DOTNET_ROOT="$dotnet6" FAKEHOST_REFUSE=1 ./FakeGame
 expect "a host that refuses to boot is reported and the game runs on (code $status)" '[ "$status" -eq 0 ] && grep -q "The managed host did not start (code 7)" "$latest" && ! grep -q "told to start" "$latest"'
 
-run_game elsewhere FAKEGAME_IL2CPP="$stage/GameAssembly.so" ./FakeGame --kiln.debug --kiln.hostfxr=/nowhere/at/all
+run_game elsewhere "$il2cpp" DOTNET_ROOT="$dotnet6" ./FakeGame --kiln.hostfxr=/nowhere/at/all
 expect "a wrong loader.hostfxr_path is reported and the search continues" 'grep -q "loader.hostfxr_path is set to ./nowhere/at/all." "$latest" && grep -q "told to start" "$latest"'
 
-# A runtime shipped with the game takes precedence over the machine's. The SDK's own installation
-# doubles as that runtime here.
-dotnet_root="$(dirname "$(readlink -f "$(command -v dotnet)")")"
-if [ -d "$dotnet_root/host/fxr" ]; then
-    ln -s "$dotnet_root" "$stage/dotnet"
-    run_game portable FAKEGAME_IL2CPP="$stage/GameAssembly.so" ./FakeGame
-    expect "a runtime in <game>/dotnet is preferred" 'grep -q "\.NET runtime: .$stage/dotnet. (from the game folder)" "$latest" && grep -q "told to start" "$latest"'
-    rm "$stage/dotnet"
+run_game chosen "$il2cpp" ./FakeGame --kiln.hostfxr="$dotnet6"
+expect "--kiln.hostfxr=<installation folder> is honoured" 'grep -q "\.NET runtime: .$dotnet6. (from loader.hostfxr_path)" "$latest" && grep -q "told to start" "$latest"'
+
+hostfxr="$(ls "$dotnet6"/host/fxr/*/libhostfxr.so 2>/dev/null | tail -1)"
+run_game chosen-file "$il2cpp" ./FakeGame --kiln.hostfxr="$hostfxr"
+expect "--kiln.hostfxr=<path of libhostfxr.so> is honoured" 'grep -q "(from loader.hostfxr_path)" "$latest" && grep -q "told to start" "$latest"'
+
+# A runtime shipped with the game needs no variable or setting at all.
+ln -s "$dotnet6" "$stage/dotnet"
+run_game portable "$il2cpp" ./FakeGame
+expect "a runtime in <game>/dotnet is found by itself" 'grep -q "\.NET runtime: .$stage/dotnet. (from the game folder)" "$latest" && grep -q "told to start" "$latest"'
+rm "$stage/dotnet"
+
+# Only a machine without .NET 6 of its own can show what the user is told when it is missing.
+if ! dotnet --list-runtimes 2>/dev/null | grep -q "^Microsoft.NETCore.App 6\."; then
+    run_game absent "$il2cpp" ./FakeGame
+    expect "without .NET 6 the game runs on (code $status) and the log says what to install" \
+        '[ "$status" -eq 0 ] && grep -q "needs the .NET 6 runtime" "$latest" && grep -q "https://dotnet.microsoft.com/download/dotnet/6.0" "$latest" && ! grep -q "HostDouble" "$latest"'
 fi
 
 echo

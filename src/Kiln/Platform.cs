@@ -20,8 +20,11 @@ public enum ScriptingBackend
 /// <summary>Facts about the machine and runtime we were injected into.</summary>
 public static class Platform
 {
+    // These are deliberately not constants. A constant is copied into every addon compiled against
+    // it, and an addon built against the Windows Kiln.dll would then claim to be on Windows everywhere.
+
     /// <summary>The operating system this build of Kiln targets.</summary>
-    public const HostOs Os =
+    public static HostOs Os { get; } =
 #if WINDOWS
         HostOs.Windows;
 #elif OSX
@@ -34,7 +37,7 @@ public static class Platform
     /// Mono games run Kiln inside the game's own Mono; Il2Cpp games run it in a side-by-side CoreCLR.
     /// The two builds of Kiln.dll are compiled separately, so this is known at compile time.
     /// </summary>
-    public const ScriptingBackend Backend =
+    public static ScriptingBackend Backend { get; } =
 #if NET6_0_OR_GREATER
         ScriptingBackend.Il2Cpp;
 #else
@@ -56,7 +59,7 @@ public static class Platform
     public static bool IsLegacyMono => IsMono && Environment.Version.Major < 4;
 
     /// <summary>"x64", "x86" or "arm64".</summary>
-    public const string Architecture =
+    public static string Architecture { get; } =
 #if ARM64
         "arm64";
 #elif X86

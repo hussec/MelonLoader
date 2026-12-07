@@ -161,8 +161,15 @@ internal static unsafe class CoreClrHost
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void OnHostMessage(nint message)
     {
+        // One message can be a whole paragraph; the log gets it a line at a time.
         string? text = HostText.Read(message);
-        if (!string.IsNullOrWhiteSpace(text))
-            t_hostMessages?.Add(text.TrimEnd());
+        if (text == null || t_hostMessages == null)
+            return;
+
+        foreach (string line in text.Split('\n'))
+        {
+            if (!string.IsNullOrWhiteSpace(line))
+                t_hostMessages.Add(line.TrimEnd());
+        }
     }
 }

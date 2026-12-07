@@ -70,7 +70,6 @@ internal static partial class RuntimePatches
     {
 #if NET6_0_OR_GREATER
         ICallInjector.Shutdown();
-        InteropGeneratorFixes.Shutdown();
 #endif
     }
 

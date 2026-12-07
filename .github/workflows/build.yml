@@ -1,0 +1,51 @@
+name: Build
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.rid }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest,  rid: linux-x64 }
+          - { os: windows-latest, rid: win-x64 }
+          - { os: macos-latest,   rid: osx-arm64 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      # The SDK that builds Kiln, and the runtime its tests (and Il2Cpp games) run on.
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+            6.0.x
+
+      - name: Install the Mono runtime for the smoke test
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y mono-runtime
+
+      - name: Build and test
+        run: ./build.sh -r ${{ matrix.rid }} --test
+
+      - name: Smoke test
+        if: runner.os == 'Linux'
+        run: ./build.sh -r ${{ matrix.rid }} --smoke
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kiln-${{ matrix.rid }}
+          path: artifacts/Release/${{ matrix.rid }}/
+          if-no-files-found: error

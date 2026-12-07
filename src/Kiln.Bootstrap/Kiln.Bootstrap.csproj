@@ -21,6 +21,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
 
+    <!-- The processor comes from KilnRid alone, so "-p:KilnRid=osx-arm64" needs no matching -p:Platform -->
+    <PlatformTarget>$(KilnArch)</PlatformTarget>
+
     <PublishAot>true</PublishAot>
     <NativeLib>Shared</NativeLib>
     <SelfContained>true</SelfContained>

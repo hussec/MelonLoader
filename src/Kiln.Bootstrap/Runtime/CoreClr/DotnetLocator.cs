@@ -13,6 +13,7 @@ internal sealed record DotnetCandidate(string HostFxrPath, string? DotnetRoot, s
 internal static class DotnetLocator
 {
     private const string PortableFolder = "dotnet";
+    private const string RootVariable = "DOTNET_ROOT";
 
 #if WINDOWS
     private const string HostFxrFile = "hostfxr.dll";
@@ -24,8 +25,8 @@ internal static class DotnetLocator
 
     /// <summary>
     /// Yields candidates in the order they should be tried: the user's explicit choice, a
-    /// runtime shipped next to the game, one next to the mods, one inside the Kiln folder, and
-    /// finally whatever is installed on the machine.
+    /// runtime shipped next to the game, one next to the mods, one inside the Kiln folder, the
+    /// installation named by DOTNET_ROOT, and finally whatever is registered on the machine.
     /// </summary>
     public static IEnumerable<DotnetCandidate> Candidates()
     {
@@ -55,6 +56,17 @@ internal static class DotnetLocator
         foreach ((string folder, string origin) in portable)
         {
             DotnetCandidate? found = InFolder(folder, origin);
+            if (found != null && seen.Add(found.HostFxrPath))
+                yield return found;
+        }
+
+        // The system look-up below consults this variable as well. Trying it here first keeps
+        // the log truthful about where the runtime came from, and still leaves the machine-wide
+        // installation as a fallback when the variable points at something unusable.
+        string? fromEnvironment = Environment.GetEnvironmentVariable(RootVariable);
+        if (!string.IsNullOrWhiteSpace(fromEnvironment))
+        {
+            DotnetCandidate? found = InFolder(fromEnvironment, $"the {RootVariable} variable");
             if (found != null && seen.Add(found.HostFxrPath))
                 yield return found;
         }
