@@ -35,7 +35,7 @@ internal sealed class GeneratorConfig
         "#",
         "# Renaming obfuscated names: put a file called " + Pipeline.RenameInputs.MapFileName + " (or " + Pipeline.RenameInputs.CompressedMapFileName + ", gzip-compressed)",
         "# in this folder. It is plain UTF-8 text with one rename per line, written as  ObfuscatedName;NewName",
-        "# Empty lines and lines starting with # are ignored. This is the format Il2CppInterop reads and writes.",
+        "# Empty lines and lines starting with # are ignored. This is the format Il2CppInterop's generator reads.",
         "",
     };
 

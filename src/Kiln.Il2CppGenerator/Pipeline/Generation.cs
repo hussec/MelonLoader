@@ -40,6 +40,7 @@ internal sealed class Generation
         var log = context.Log;
         var total = Stopwatch.StartNew();
 
+        log.Debug("Game library: " + context.Game.GameAssembly);
         context.State = GeneratorState.Load(context.Layout.StateFile);
         context.Fingerprint = InputFingerprint.Capture(context.Game, context.Dumper, context.Settings, context.Renames, context.InteropVersion);
 

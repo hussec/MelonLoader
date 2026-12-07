@@ -47,6 +47,8 @@ internal sealed class GeneratorComponent : IInteropGenerator
     /// <summary>Collects, from the loader's global state, everything a run needs to know.</summary>
     private static GeneratorContext DescribeRunningGame()
     {
+        // The game comes first: if there is nothing to generate from, nothing else needs to be read or written.
+        var game = GameInputs.FromLoader();
         var settings = GeneratorSettings.FromLoader();
         var layout = new GeneratorLayout(Path.Combine(Paths.DependenciesDirectory, GeneratorLayout.FolderName), Paths.InteropAssembliesDirectory);
         var sources = GeneratorConfig.LoadOrCreate(layout.ConfigFile).ToSources(layout.ConfigFile);
@@ -56,7 +58,7 @@ internal sealed class GeneratorComponent : IInteropGenerator
             Log = Log,
             Settings = settings,
             Layout = layout,
-            Game = GameInputs.FromLoader(),
+            Game = game,
             Sources = sources,
             Supply = new FileSupply(settings.Offline, () => new HttpFetcher(Log), Log, layout.ConfigFile),
             Dumper = DumperRelease.Resolve(settings.DumperVersion, HostSystem.Os, HostSystem.Architecture),
