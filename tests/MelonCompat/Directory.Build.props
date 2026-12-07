@@ -1,0 +1,16 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <!--
+    The sample melons under this folder stand in for third-party MelonLoader mods. They are compiled
+    against a real MelonLoader build, never against Kiln or its compatibility layer, so that loading
+    them through the layer is a true test of binary compatibility.
+
+    MelonLoaderReferenceDir must hold the net35 and net6 folders of a MelonLoader 0.7.x build (the
+    MelonLoader folder of a release archive has exactly that layout).
+  -->
+  <PropertyGroup>
+    <MelonLoaderReferenceDir Condition="'$(MelonLoaderReferenceDir)' == ''">$(KilnRepoRoot)Output/Release/linux-x64/MelonLoader/</MelonLoaderReferenceDir>
+    <MelonCompatTestOutput>$(KilnRepoRoot)artifacts/tests/MelonCompat/</MelonCompatTestOutput>
+  </PropertyGroup>
+</Project>

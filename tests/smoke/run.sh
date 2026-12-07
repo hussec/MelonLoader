@@ -16,11 +16,19 @@
 # It needs a .NET 6 runtime: the one DOTNET_ROOT points at, else the private one that
 # tools/net6-runtime.sh assembles under artifacts/dotnet6.
 #
+# With a Kiln folder, a third copy in artifacts/smoke/full/ plays a whole session on Mono. That game
+# has a managed engine (the test double in FakeEngine/, installed as FakeGame_Data/Managed/UnityEngine.dll),
+# the example plugin and mod from examples/, and a small plugin of the test's own (SmokeWatch/) that
+# counts the warnings and errors logged. The fake player drives scenes, frames and a quit through
+# it, so every link is exercised in one process: bootstrap, core, plugins, the start trigger, mods,
+# Kiln.Engine.Mono, frame and scene events, coroutines, settings and shutdown.
+#
 # Needs: cc, a Mono runtime (libmonosgen-2.0.so.1 and its class libraries; on Debian/Ubuntu
 # "apt-get install mono-runtime"), the .NET SDK, and a built bootstrap:
 #   dotnet build src/Kiln.Bootstrap/Kiln.Bootstrap.csproj -c Release
 #
-# Environment: KILN_CONFIGURATION (default Release), FAKEGAME_MONO (Mono library to load).
+# Environment: KILN_CONFIGURATION (default Release), FAKEGAME_MONO (Mono library to load),
+# KILN_SMOKE_EXTRA_MODS (a folder; every *.dll in it is added to the Mods of the whole-session game).
 
 set -euo pipefail
 
@@ -44,6 +52,20 @@ failures=0
 pass() { echo "  ok    $1"; }
 fail() { echo "  FAIL  $1"; failures=$((failures + 1)); }
 expect() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
+
+# in_order FILE PATTERN...  succeeds when every pattern matches a line of FILE and the first
+# matches come one after the other, top to bottom.
+in_order() {
+    local file="$1" last=0 line pattern
+    shift
+    for pattern in "$@"; do
+        line="$(grep -En -m1 -- "$pattern" "$file" | cut -d: -f1)"
+        if [ -z "$line" ] || [ "$line" -le "$last" ]; then
+            return 1
+        fi
+        last="$line"
+    done
+}
 
 # ---- build the fake game ---------------------------------------------------------------------
 
@@ -186,6 +208,87 @@ if ! dotnet --list-runtimes 2>/dev/null | grep -q "^Microsoft.NETCore.App 6\."; 
     run_game absent "$il2cpp" ./FakeGame
     expect "without .NET 6 the game runs on (code $status) and the log says what to install" \
         '[ "$status" -eq 0 ] && grep -q "needs the .NET 6 runtime" "$latest" && grep -q "https://dotnet.microsoft.com/download/dotnet/6.0" "$latest" && ! grep -q "HostDouble" "$latest"'
+fi
+
+# ---- 6. a whole session on Mono, from the bootstrap to quitting ----------------------------------
+
+if [ -n "$kiln_folder" ]; then
+    echo "smoke: playing a whole session with a managed engine, a plugin and a mod"
+    stage="$game/full"
+    mkdir -p "$stage/Plugins" "$stage/Mods"
+    cp -r "$game/FakeGame" "$game/UnityPlayer.so" "$game/Kiln.Bootstrap.so" "$here/FakeGame_Data" "$stage/"
+    cp -r "$kiln_folder" "$stage/Kiln"
+    latest="$stage/Kiln/Latest.log"
+    session="$stage/session.out"
+
+    build() {
+        # $1 = what is being built, for the report; remaining arguments go to dotnet build.
+        local what="$1"
+        shift
+        dotnet build "$@" -c "$configuration" --nologo -v quiet >"$stage/build.out" 2>&1 \
+            || { cat "$stage/build.out"; fail "$what builds"; }
+    }
+
+    build "the fake engine" "$here/FakeEngine/FakeEngine.csproj" -o "$stage/FakeGame_Data/Managed"
+    build "the watch plugin" "$here/SmokeWatch/SmokeWatch.csproj" -o "$stage/Plugins" \
+        -p:KilnFolder="$(cd "$kiln_folder" && pwd)"
+
+    for example in ExamplePlugin ExampleMod; do
+        built="$repo/artifacts/examples/$configuration/$example/net35/$example.dll"
+        if [ ! -f "$built" ]; then
+            build "$example" "$repo/examples/$example/$example.csproj"
+        fi
+        case "$example" in
+            *Plugin) cp "$built" "$stage/Plugins/" ;;
+            *) cp "$built" "$stage/Mods/" ;;
+        esac
+    done
+
+    extra_mods=0
+    if [ -n "${KILN_SMOKE_EXTRA_MODS:-}" ]; then
+        for extra in "$KILN_SMOKE_EXTRA_MODS"/*.dll; do
+            if [ -f "$extra" ]; then
+                cp "$extra" "$stage/Mods/"
+                extra_mods=$((extra_mods + 1))
+            fi
+        done
+        echo "smoke: $extra_mods extra mod file(s) from $KILN_SMOKE_EXTRA_MODS"
+    fi
+
+    run_game session ./FakeGame --kiln.debug --kiln.debugport="$debug_port"
+    sed 's/^/    | /' "$session"
+
+    expect "the game exits with code 0 (got $status)" '[ "$status" -eq 0 ]'
+    expect "the plugin is loaded before the engine starts, and the engine before the mod" \
+        'in_order "$session" "\[Example Plugin\] Loaded before the game\." "^UnityPlayer: managed session starting$" "\[Example Mod\] Loaded into .* \(Mono\)\.$"'
+    expect "the plugin sees each start-up stage in turn" \
+        'in_order "$latest" "\[Example Plugin\] Loaded before the game\. Launch options seen: [0-9]+\.$" "\[Example Plugin\] All plugins are in\.$" "\[Example Plugin\] The engine is up\.$" "\[Example Plugin\] Mods are about to load from $stage/Mods\.$" "\[Example Mod\] Loaded into "'
+    expect "the engine module is connected once the mod is in" \
+        'in_order "$latest" "\[Example Mod\] Loaded into " "\[Kiln\] Engine module connected: Kiln\.Engine\.Mono\.dll$"'
+    expect "Kiln can write to the engine's own log" 'grep -q "^UnityPlayer: \[log\] This game is running with mods loaded by Kiln" "$session"'
+    expect "both scenes are announced to the mod, in order" \
+        'in_order "$latest" "\[Example Mod\] Hello, Boot \(scene 0\)\.$" "\[Example Mod\] Hello, Menu \(scene 1\)\.$"'
+    expect "the first frame is announced exactly once, after the first scene" \
+        '[ "$(grep -c "\[Example Mod\] First frame\.$" "$latest")" -eq 1 ] && in_order "$latest" "Hello, Boot" "\[Example Mod\] First frame\.$" "Hello, Menu"'
+    expect "the mod's coroutine ticks three times and stops" \
+        '[ "$(grep -c "\[Example Mod\] Coroutine tick " "$latest")" -eq 3 ] && in_order "$latest" "Coroutine tick 1 of 3\.$" "Coroutine tick 2 of 3\.$" "Coroutine tick 3 of 3\.$"'
+
+    frames_played="$(sed -n 's/^UnityPlayer: \([0-9][0-9]*\) frames played.*/\1/p' "$session")"
+    frames_seen="$(sed -n 's/.*\[Example Mod\] Saw \([0-9][0-9]*\) frames\. Goodbye\.$/\1/p' "$latest")"
+    expect "the mod says goodbye on quit, having seen every frame the player ran (${frames_seen:-none} of ${frames_played:-none})" \
+        '[ -n "$frames_seen" ] && [ "$frames_seen" -gt 0 ] && [ "$frames_seen" = "$frames_played" ]'
+    expect "Kiln's object outlives the scene change and is served last" \
+        'grep -Eq "^UnityPlayer: objects alive at quit, in serving order: MenuCanvas, Kiln$" "$session"'
+    expect "the session runs to its end and the game shuts down normally" \
+        'in_order "$session" "Goodbye\.$" "^UnityPlayer: managed session over$" "^FakeGame: exiting normally$"'
+    expect "UserData/KilnSettings.cfg was written with the mod's section" \
+        'grep -q "^\[ExampleMod\]$" "$stage/UserData/KilnSettings.cfg" && grep -q "^Ticks = 3$" "$stage/UserData/KilnSettings.cfg"'
+    expect "no exception appears in the log or on the console" '! grep -q "Exception" "$latest" "$session"'
+    expect "no line was logged as an error" 'grep -Eq "\[Smoke Watch\] Session over: 0 error\(s\) and [0-9]+ warning\(s\) were logged\.$" "$latest"'
+    if [ "$extra_mods" -eq 0 ]; then
+        # Mods brought in from outside may have things to warn about; Kiln and its examples do not.
+        expect "no line was logged as a warning" 'grep -q "\[Smoke Watch\] Session over: 0 error(s) and 0 warning(s) were logged\.$" "$latest"'
+    fi
 fi
 
 echo

@@ -7,6 +7,11 @@
  *   - keeps a Player.log through fopen64/vfprintf, and prints the odd line to stdout;
  *   - closes stdout on the way out, which the bootstrap is expected to prevent.
  *
+ * When the game has a FakeGame_Data/Managed/UnityEngine.dll (the test double in FakeEngine/), the
+ * player also loads it into the root domain and calls UnityEngine.FakePlayer.Run, which plays a
+ * short session: scenes, frames and a quit. Without that file there is no managed half at all, and
+ * the player goes no further than starting the scripting runtime.
+ *
  * Environment:
  *   FAKEGAME_MONO     Mono library to load (default: libmonosgen-2.0.so.1)
  *   FAKEGAME_IL2CPP   Path of an Il2Cpp game library. When set, the player behaves like that of an
@@ -20,6 +25,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 typedef void *(*mono_jit_init_version_fn)(const char *domain_name, const char *runtime_version);
 typedef void (*mono_jit_parse_options_fn)(int argc, char *argv[]);
@@ -28,6 +34,12 @@ typedef void *(*mono_image_open_from_data_with_name_fn)(char *data, unsigned int
                                                         int *status, int reference_only, const char *name);
 typedef void (*mono_set_dirs_fn)(const char *assembly_dir, const char *config_dir);
 typedef void (*mono_jit_cleanup_fn)(void *domain);
+typedef void *(*mono_domain_assembly_open_fn)(void *domain, const char *path);
+typedef void *(*mono_assembly_get_image_fn)(void *assembly);
+typedef void *(*mono_class_from_name_fn)(void *image, const char *name_space, const char *name);
+typedef void *(*mono_class_get_method_from_name_fn)(void *klass, const char *name, int parameter_count);
+typedef void *(*mono_runtime_invoke_fn)(void *method, void *target, void **arguments, void **exception);
+typedef void (*mono_print_unhandled_exception_fn)(void *exception);
 
 typedef struct {
     const char *name;
@@ -109,6 +121,57 @@ static int start_il2cpp(const char *library_path)
     return 0;
 }
 
+/*
+ * The managed half of the engine, when the game has one. Returns 0 when there is none to run, or
+ * when the session it plays ends normally.
+ */
+static int play_managed_session(const char *data_directory)
+{
+    char engine_path[4096];
+    snprintf(engine_path, sizeof engine_path, "%s/Managed/UnityEngine.dll", data_directory);
+    if (access(engine_path, R_OK) != 0)
+        return 0;
+
+    /* Looked up only now, so a game without the file asks the runtime for nothing it did not ask before. */
+    mono_domain_assembly_open_fn mono_domain_assembly_open =
+        (mono_domain_assembly_open_fn)require("mono_domain_assembly_open");
+    mono_assembly_get_image_fn mono_assembly_get_image = (mono_assembly_get_image_fn)require("mono_assembly_get_image");
+    mono_class_from_name_fn mono_class_from_name = (mono_class_from_name_fn)require("mono_class_from_name");
+    mono_class_get_method_from_name_fn mono_class_get_method_from_name =
+        (mono_class_get_method_from_name_fn)require("mono_class_get_method_from_name");
+    mono_runtime_invoke_fn mono_runtime_invoke = (mono_runtime_invoke_fn)require("mono_runtime_invoke");
+    mono_print_unhandled_exception_fn mono_print_unhandled_exception =
+        (mono_print_unhandled_exception_fn)require("mono_print_unhandled_exception");
+
+    void *assembly = mono_domain_assembly_open(root_domain, engine_path);
+    if (assembly == NULL) {
+        fprintf(stderr, "UnityPlayer: cannot load %s\n", engine_path);
+        return 5;
+    }
+    log_line("Loaded %s\n", engine_path);
+
+    void *player = mono_class_from_name(mono_assembly_get_image(assembly), "UnityEngine", "FakePlayer");
+    void *run = player == NULL ? NULL : mono_class_get_method_from_name(player, "Run", 0);
+    if (run == NULL) {
+        fprintf(stderr, "UnityPlayer: %s has no UnityEngine.FakePlayer.Run()\n", engine_path);
+        return 5;
+    }
+
+    /* Managed code writes to the terminal unbuffered; let what was printed so far go first. */
+    fflush(stdout);
+
+    void *exception = NULL;
+    mono_runtime_invoke(run, NULL, NULL, &exception);
+    if (exception != NULL) {
+        fprintf(stderr, "UnityPlayer: the managed session ended with an unhandled exception\n");
+        mono_print_unhandled_exception(exception);
+        return 6;
+    }
+
+    log_line("Managed session finished\n");
+    return 0;
+}
+
 int UnityPlayerStart(const char *data_directory)
 {
     char log_path[4096];
@@ -154,7 +217,7 @@ int UnityPlayerStart(const char *data_directory)
 
     log_line("Mono domain created at %p\n", root_domain);
     console_line("UnityPlayer: scripting runtime ready\n");
-    return 0;
+    return play_managed_session(data_directory);
 }
 
 void UnityPlayerShutdown(void)

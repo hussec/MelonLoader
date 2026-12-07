@@ -156,7 +156,8 @@ public static class AddonLoader
         }
         catch (BadImageFormatException)
         {
-            Log.Core.Debug(fileName + " is not a .NET assembly; leaving it for whoever needs it.");
+            // Native libraries belong in UserLibs. Say so, or a broken download looks like a mod that does nothing.
+            Log.Core.Warn(fileName + " is not a .NET assembly, so there is nothing in it to load as a mod or plugin.");
             return null;
         }
         catch (Exception failure)

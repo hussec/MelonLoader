@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Runs MelonLoader mods through Kiln and its compatibility layer without a game.
+
+    Kiln.dll is compiled against but not copied: at run time the harness loads Kiln, its libraries and
+    the layer from the built Kiln folder, the same files a game would get. The layer itself is not
+    referenced at all - it is found and attached through Kiln's own Extensions mechanism.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(KilnCoreClrTfm)</TargetFramework>
+    <AssemblyName>MelonCompat.Harness</AssemblyName>
+    <RootNamespace>MelonCompat.Harness</RootNamespace>
+    <OutputPath>$(MelonCompatTestOutput)Harness/</OutputPath>
+    <RollForward>Major</RollForward>
+    <SelfContained>false</SelfContained>
+    <UseAppHost>false</UseAppHost>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+
+  <!-- Where the harness finds the things under test; both can be overridden on its command line. -->
+  <ItemGroup>
+    <AssemblyMetadata Include="KilnRuntimeDir" Value="$(KilnHomeDir)$(KilnCoreClrFolder)" />
+    <AssemblyMetadata Include="SampleMelonsDir" Value="$(MelonCompatTestOutput)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Kiln" HintPath="$(KilnHomeDir)$(KilnCoreClrFolder)/Kiln.dll" Private="false" />
+  </ItemGroup>
+
+</Project>

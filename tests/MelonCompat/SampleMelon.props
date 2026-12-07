@@ -1,0 +1,27 @@
+<Project>
+  <!-- Shared by the sample melons: what a mod author's project file typically amounts to. -->
+  <PropertyGroup>
+    <TargetFrameworks>net35;net6.0</TargetFrameworks>
+    <OutputPath>$(MelonCompatTestOutput)$(MSBuildProjectName)/$(TargetFramework)/</OutputPath>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <DebugType>portable</DebugType>
+    <Version>1.2.3</Version>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <MelonLoaderReference Condition="'$(TargetFramework)' == 'net35'">$(MelonLoaderReferenceDir)net35/</MelonLoaderReference>
+    <MelonLoaderReference Condition="'$(TargetFramework)' == 'net6.0'">$(MelonLoaderReferenceDir)net6/</MelonLoaderReference>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="MelonLoader" HintPath="$(MelonLoaderReference)MelonLoader.dll" Private="false" />
+    <Reference Include="0Harmony" HintPath="$(MelonLoaderReference)0Harmony.dll" Private="false" />
+  </ItemGroup>
+
+  <Target Name="RequireMelonLoaderReference" BeforeTargets="CoreCompile">
+    <Error Condition="!Exists('$(MelonLoaderReference)MelonLoader.dll')"
+           Text="No reference MelonLoader build at $(MelonLoaderReference). Pass -p:MelonLoaderReferenceDir=&lt;folder holding net35 and net6&gt;." />
+  </Target>
+</Project>
