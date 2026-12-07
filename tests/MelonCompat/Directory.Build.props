@@ -10,7 +10,7 @@
     MelonLoader folder of a release archive has exactly that layout).
   -->
   <PropertyGroup>
-    <MelonLoaderReferenceDir Condition="'$(MelonLoaderReferenceDir)' == ''">$(KilnRepoRoot)Output/Release/linux-x64/MelonLoader/</MelonLoaderReferenceDir>
+    <MelonLoaderReferenceDir Condition="'$(MelonLoaderReferenceDir)' == ''">$(KilnThirdPartyDir)MelonLoaderReference/</MelonLoaderReferenceDir>
     <MelonCompatTestOutput>$(KilnRepoRoot)artifacts/tests/MelonCompat/</MelonCompatTestOutput>
   </PropertyGroup>
 </Project>

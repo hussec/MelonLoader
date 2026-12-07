@@ -108,17 +108,14 @@ public class MelonPreferences_Category
     }
 
     /// <summary>
-    /// Moves a stored value from one key to another. An entry that is already loaded keeps its Kiln
-    /// setting, whose id cannot change, so only its <see cref="MelonPreferences_Entry.Identifier"/> and
-    /// the stored key are renamed; the setting follows on the next start.
+    /// Gives an entry a new identifier and moves its stored value to the new key. As in MelonLoader,
+    /// the result says whether the file held a value under the old key, not whether an entry was renamed.
     /// </summary>
     public bool RenameEntry(string identifier, string newIdentifier)
     {
-        var entry = GetEntry(identifier);
-        if (entry != null)
-            entry.Identifier = newIdentifier;
-
-        return PreferenceStore.RenameStoredKey(Group, identifier, newIdentifier);
+        bool stored = PreferenceStore.RenameStoredKey(Group, identifier, newIdentifier);
+        GetEntry(identifier)?.Rename(Group, newIdentifier);
+        return stored;
     }
 
     public MelonPreferences_Entry GetEntry(string identifier)

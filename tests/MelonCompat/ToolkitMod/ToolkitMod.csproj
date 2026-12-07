@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../SampleMelon.props" />
+  <PropertyGroup>
+    <AssemblyName>ToolkitMod</AssemblyName>
+    <RootNamespace>ToolkitMod</RootNamespace>
+  </PropertyGroup>
+</Project>

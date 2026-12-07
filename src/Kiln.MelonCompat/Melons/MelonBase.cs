@@ -366,6 +366,7 @@ public abstract class MelonBase
     }
 
     /// <summary>Unloads every melon of this melon's assembly, as MelonLoader does.</summary>
+    /// <param name="silent">Has no effect: Kiln always logs an unload.</param>
     public void Unregister(string reason = null, bool silent = false)
     {
         if (!Registered)

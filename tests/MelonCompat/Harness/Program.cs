@@ -1,7 +1,8 @@
 using System;
 using System.IO;
-using System.Reflection;
+#if NET6_0_OR_GREATER
 using System.Runtime.Loader;
+#endif
 
 namespace MelonCompat.Harness;
 
@@ -31,30 +32,51 @@ internal static class Program
 
     private static int Main(string[] arguments)
     {
-        var kilnRuntime = arguments.Length > 0 ? arguments[0] : Metadata("KilnRuntimeDir");
-        Samples = arguments.Length > 1 ? arguments[1] : Metadata("SampleMelonsDir");
+        var kilnRuntime = arguments.Length > 0 ? arguments[0] : BuildPaths.KilnRuntimeDir;
+        Samples = arguments.Length > 1 ? arguments[1] : BuildPaths.SampleMelonsDir;
 
         _report = System.Console.Out;
         Console = new Tee(System.Console.Out);
         System.Console.SetOut(Console);
 
         Sandbox = Path.Combine(Path.GetTempPath(), "kiln-meloncompat-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Sandbox);
         try
         {
             // An installed copy of Kiln, compatibility layer included, as a user's game folder has it.
-            var installed = Path.Combine(Sandbox, "Kiln", "net6");
+            var installed = Path.Combine(Path.Combine(Sandbox, "Kiln"), Path.GetFileName(kilnRuntime.TrimEnd('/', '\\')));
             CopyFolder(kilnRuntime, installed);
+            Report("Runtime:     " + RuntimeName());
             Report("Game folder: " + Sandbox);
             Report("Kiln from:   " + kilnRuntime);
 
             // The native host normally makes Kiln's folder the place assemblies are found.
+#if NET6_0_OR_GREATER
             AssemblyLoadContext.Default.Resolving += (context, name) =>
             {
                 var candidate = Path.Combine(installed, name.Name + ".dll");
                 return File.Exists(candidate) ? context.LoadFromAssemblyPath(candidate) : null;
             };
+#else
+            AppDomain.CurrentDomain.AssemblyResolve += (sender, request) =>
+            {
+                var candidate = Path.Combine(installed, new System.Reflection.AssemblyName(request.Name).Name + ".dll");
+                return File.Exists(candidate) ? System.Reflection.Assembly.LoadFrom(candidate) : null;
+            };
+#endif
 
-            Scenario.Run();
+            // By name, so that no runtime tries to load the scenario (and with it Kiln) while it is
+            // still preparing this method.
+            try
+            {
+                Type.GetType("MelonCompat.Harness.Scenario", true)
+                    .GetMethod("Run", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)
+                    .Invoke(null, null);
+            }
+            catch (System.Reflection.TargetInvocationException wrapped)
+            {
+                throw wrapped.InnerException ?? wrapped;
+            }
         }
         catch (Exception failure)
         {
@@ -71,12 +93,14 @@ internal static class Program
         return Check.Summarise();
     }
 
-    private static string Metadata(string key)
+    private static string RuntimeName()
     {
-        foreach (var attribute in typeof(Program).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>())
-            if (attribute.Key == key)
-                return attribute.Value;
-        throw new InvalidOperationException("The harness was built without " + key + ".");
+        var mono = Type.GetType("Mono.Runtime");
+        if (mono == null)
+            return ".NET " + Environment.Version;
+
+        var describe = mono.GetMethod("GetDisplayName", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+        return "Mono " + (describe == null ? Environment.Version.ToString() : describe.Invoke(null, null));
     }
 
     private static void CopyFolder(string from, string to)

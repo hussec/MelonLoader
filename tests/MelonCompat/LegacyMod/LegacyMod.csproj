@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../SampleMelon.props" />
+  <PropertyGroup>
+    <AssemblyName>LegacyMod</AssemblyName>
+    <RootNamespace>LegacyMod</RootNamespace>
+    <!-- The members used here are marked obsolete by MelonLoader itself. -->
+    <NoWarn>$(NoWarn);CS0618;CS0612</NoWarn>
+  </PropertyGroup>
+</Project>

@@ -4,6 +4,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using MelonLoader;
 using MelonLoader.Preferences;
@@ -123,9 +124,14 @@ namespace SampleMod
         }
     }
 
+    // Stands in for game code. Not inlined, as with anything a mod patches: a call the JIT has already
+    // folded into its caller no longer goes through the method, patched or not.
     public static class Calculator
     {
+        [MethodImpl(MethodImplOptions.NoInlining)]
         public static int Answer() => 1;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
         public static int Twice(int value) => value * 2;
     }
 

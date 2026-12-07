@@ -3,8 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Runtime.CompilerServices;
-using System.Runtime.Loader;
 using Kiln;
 using Kiln.Engine;
 using Kiln.Events;
@@ -22,6 +20,8 @@ namespace MelonCompat.Harness;
 internal static class Scenario
 {
     private static readonly List<LogEntry> Lines = new();
+
+    private static int _frames;
 
     private static string _sandbox => Program.Sandbox;
     private static string _samples => Program.Samples;
@@ -45,6 +45,7 @@ internal static class Scenario
             Logging();
             FramesScenesAndCoroutines(engine, mod);
             Preferences(mod);
+            WiderApi(engine);
             Shutdown(mod);
         }
     }
@@ -99,7 +100,7 @@ internal static class Scenario
         if (layer == null)
             throw new InvalidOperationException("The compatibility layer did not load; nothing else can be tested.");
 
-        Check.Equal(Path.Combine(Paths.RuntimeDirectory, "Extensions", "MelonLoader.dll"), layer.Location, "it is the file in Kiln/net6/Extensions");
+        Check.Equal(Paths.Join(Paths.RuntimeDirectory, "Extensions", "MelonLoader.dll"), layer.Location, "it is the file in the Extensions folder of the installed Kiln");
         Check.Equal("0.7.4.0", layer.GetName().Version.ToString(), "its assembly version is the MelonLoader API level it reproduces");
         Check.That(layer.GetCustomAttributes(typeof(Kiln.Components.KilnComponentAttribute), false).Length == 1, "it declares itself with [assembly: KilnComponent]");
 
@@ -125,7 +126,7 @@ internal static class Scenario
         Raise(KilnEvents.PreInitialise);
         Raise(KilnEvents.GameStarting);
         Raise(KilnEvents.ModsLoading);
-        Check.Equal("pre-initialization, early-start, pre-mods-loaded", string.Join(", ", Journal("SamplePlugin", "SamplePlugin.Plugin")), "the pre-game callbacks ran in MelonLoader's order");
+        Check.Equal("pre-initialization, early-start, pre-mods-loaded", string.Join(", ", Journal("SamplePlugin", "SamplePlugin.Plugin").ToArray()), "the pre-game callbacks ran in MelonLoader's order");
     }
 
     private static void ModForAnotherGame()
@@ -158,7 +159,7 @@ internal static class Scenario
         Internals.Call(typeof(AddonLoader), "MarkStarted");
 
         Check.Equal("pre-initialization, early-start, pre-mods-loaded, pre-support-module, application-started, init",
-            string.Join(", ", Journal("SamplePlugin", "SamplePlugin.Plugin")), "the plugin saw the whole start-up sequence");
+            string.Join(", ", Journal("SamplePlugin", "SamplePlugin.Plugin").ToArray()), "the plugin saw the whole start-up sequence");
     }
 
     // ---- the mod -----------------------------------------------------------------------------------
@@ -188,7 +189,7 @@ internal static class Scenario
 
         var journal = Journal("SampleMod", "SampleMod.Mod");
         Check.That(journal.Contains("init"), "OnInitializeMelon ran");
-        Check.Equal("early, init", string.Join(", ", journal.Take(2)), "after OnEarlyInitializeMelon");
+        Check.Equal("early, init", string.Join(", ", journal.Take(2).ToArray()), "after OnEarlyInitializeMelon");
         Check.That(journal.Contains("answer:42"), "its [HarmonyPatch] class was applied automatically before OnInitializeMelon");
         Check.That(journal.Contains("twice:12"), "a patch made through the mod's HarmonyInstance works");
         Check.That(journal.Contains("volume:1"), "a ValueRange validator clamps an out-of-range value");
@@ -213,7 +214,7 @@ internal static class Scenario
             "a ConsoleColor overload colours the text");
         Check.That(_console.Text.Contains("[Sample Mod] A line through the static logger."),
             "on the console the line reads \"[Sample Mod] ...\"");
-        Check.That(Lines.Any(line => line.Text.StartsWith("User data lives in " + Paths.UserDataDirectory + ". Il2Cpp game: True. settings: 7.")),
+        Check.That(Lines.Any(line => line.Text.StartsWith("User data lives in " + Paths.UserDataDirectory + ". Il2Cpp game: " + Platform.IsIl2Cpp + ". settings: 7.")),
             "MelonEnvironment and MelonUtils answer from Kiln");
         Check.That(Lines.All(line => line.Severity != LogSeverity.Error), "nothing was logged as an error");
     }
@@ -230,10 +231,7 @@ internal static class Scenario
         Check.That(Journal("SamplePlugin", "SamplePlugin.Plugin").Contains("late-init"), "for the plugin as well");
 
         for (var frame = 0; frame < 3; frame++)
-        {
-            Raise(KilnEvents.Update);
-            engine.Frame();
-        }
+            Frame(engine);
         Check.That(journal.Contains("coroutine:3"), "the coroutine ran to its end over the following frames");
 
         Raise(KilnEvents.SceneLoaded, 2, "Menu");
@@ -278,7 +276,8 @@ internal static class Scenario
             Report("      " + line);
         Report("      -----------------------------------------");
 
-        var expected = string.Join("\n",
+        var expected = string.Join("\n", new[]
+        {
             "[SampleMod]",
             "# How many things to spawn.",
             "SpawnCount = 12",
@@ -291,8 +290,113 @@ internal static class Scenario
             "\"Key With Spaces\" = 7",
             "",
             "[SomeOtherMod]",
-            "Untouched = true");
+            "Untouched = true",
+        });
         Check.Equal(expected, written.Trim('\n'), "the file has MelonLoader's shape: one table per category, descriptions as comments, other mods' sections untouched");
+    }
+
+    private static void WiderApi(EngineDouble engine)
+    {
+        Check.Section("The less travelled parts of the API (ToolkitMod reports what it got back)");
+
+        Lines.Clear();
+        var source = AddonLoader.LoadFile(Install("ToolkitMod", Paths.ModsDirectory));
+        Check.That(source != null, "the file loads ([VerifyLoaderVersion(0, 6, 0, minimum)] and two [MelonGame]s are satisfied)");
+        if (source == null)
+        {
+            foreach (var line in Lines)
+                Report("      " + line.Severity + ": " + line.Text);
+            return;
+        }
+
+        Frame(engine);
+        Frame(engine);
+
+        var journal = Journal("ToolkitMod", "ToolkitMod.Mod");
+        Expect(journal, "melon-type", "Mod");
+        Expect(journal, "games", "2");
+        Expect(journal, "credits", "Somebody Else");
+        Expect(journal, "semantic-version", "2.0");
+        Expect(journal, "loader-is-0.7-or-later", "True");
+        Expect(journal, "find-melon", "True");
+        Expect(journal, "melon-from-stack", "True");
+        Expect(journal, "assembly-of-member", "True");
+        Expect(journal, "melons-in-assembly", "1");
+        Expect(journal, "incompatibilities", "0");
+        Expect(journal, "game", "Example Studio/Example Game 1.0.0");
+        Expect(journal, "current-game-matches", "True");
+        Expect(journal, "registered", "True");
+
+        Expect(journal, "auto-patch-skipped", "1");
+        Expect(journal, "manual-patch", "12");
+        Expect(journal, "shielded-patch", "3");
+
+        Expect(journal, "warning-callback", "Toolkit Mod|watch out");
+        Expect(journal, "frame-order", "early,once,late", "early,late");
+
+        Expect(journal, "delete-unsaved", "False");
+        Expect(journal, "rename", "True");
+        Expect(journal, "delete", "True");
+        Expect(journal, "own-file", "[Toolkit] / Speed = 1.5 / Label = \"kept under a new name\"");
+        Expect(journal, "own-file-after-edit", "[Toolkit] / Speed = 2.25 / Label = \"kept under a new name\" / Level = 6");
+        Expect(journal, "lookup", "2.25,False,True");
+        Expect(journal, "reflective-defaults", "1280,False,high");
+
+        Expect(journal, "clamp", "10");
+        Expect(journal, "plural", "melons,melon");
+        Expect(journal, "bytes", "0102FF");
+        Expect(journal, "type-name", "True,True");
+        Expect(journal, "has-flag", "True");
+        Expect(journal, "valid-types", "5");
+        Expect(journal, "managed-dll", "True");
+        Expect(journal, "pull-attribute", "Toolkit Mod");
+        Expect(journal, "tuple", "seven");
+        Expect(journal, "pastel", "ESC[38;2;1;2;3mhiESC[0m");
+        Expect(journal, "pastel-hex", "ESC[38;2;10;11;12mhiESC[0m");
+        Expect(journal, "platform-known", "True");
+        Expect(journal, "domain", "True");
+        Expect(journal, "folders", "Mods,Plugins,UserLibs");
+        Expect(journal, "command-line", "True");
+        Expect(journal, "sha256", "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD");
+        Expect(journal, "sha256-missing-file", "True");
+        Expect(journal, "loader-hash", "64");
+        Expect(journal, "ini", "1024,windowed,True,False,0.5");
+
+        Expect(journal, "sigscan", "1");
+        Expect(journal, "sigscan-all", "2");
+        Expect(journal, "sigscan-miss", "True");
+        Expect(journal, "native-call", Platform.IsLinux ? "True" : "not attempted on this system");
+
+        Expect(journal, "helper-init", "Toolkit Helper 1.0.0");
+        Expect(journal, "helper-registered", "True,True");
+        Expect(journal, "helper-findable", "True");
+        Check.That(AddonRegistry.Find("Toolkit Helper") is KilnMod, "the melon registered by code is a Kiln addon like any other");
+        Check.That(Lines.Any(line => line.Tag == "Toolkit Helper" && line.Text == "The helper is running."), "and logs under its own name");
+
+        var shared = File.ReadAllText(Path.Combine(Paths.UserDataDirectory, "MelonPreferences.cfg")).Replace("\r\n", "\n");
+        Check.That(shared.Contains("[Graphics]\nWidth = 1920\nFullscreen = false\nQuality = \"high\"\n"), "the reflective category was written to MelonPreferences.cfg");
+        Check.That(!shared.Contains("[Toolkit]"), "and the category with its own file was not");
+        Check.That(Lines.All(line => line.Severity != LogSeverity.Error), "nothing was logged as an error");
+
+        // Taking a melon out again, the way Kiln or a mod manager would.
+        AddonRegistry.Find("Toolkit Mod").Unload("the test is done with it");
+        Expect(journal, "deinit", "registered:True");
+        Check.Equal("on-unregister-event", journal.Last(), "its OnUnregister event fires after OnDeinitializeMelon");
+        Check.That(AddonRegistry.Find("Toolkit Mod") == null, "and Kiln no longer lists it");
+    }
+
+    /// <summary>Checks the values a sample melon noted under <paramref name="key"/>, in order.</summary>
+    private static void Expect(List<string> journal, string key, params string[] expected)
+    {
+        var noted = journal.Where(entry => entry.StartsWith(key + "=")).Select(entry => entry.Substring(key.Length + 1)).ToArray();
+        Check.Equal(string.Join(" | ", expected), string.Join(" | ", noted), key);
+    }
+
+    private static void Frame(EngineDouble engine)
+    {
+        _frames++;
+        Raise(KilnEvents.Update);
+        engine.Frame();
     }
 
     private static void Shutdown(KilnAddon mod)
@@ -301,7 +405,7 @@ internal static class Scenario
 
         var journal = Journal("SampleMod", "SampleMod.Mod");
         Raise(KilnEvents.Quitting);
-        Check.That(journal.Contains("quit:frames=3,event-frames=3"), "OnApplicationQuit ran; OnUpdate and a MelonEvents.OnUpdate subscription each saw 3 frames");
+        Check.That(journal.Contains("quit:frames=" + _frames + ",event-frames=" + _frames), "OnApplicationQuit ran; OnUpdate and a MelonEvents.OnUpdate subscription each saw all " + _frames + " frames");
 
         // As Kiln.Loader.Shutdown does.
         Raise(KilnEvents.Quit);
@@ -317,7 +421,7 @@ internal static class Scenario
     /// <summary>Copies a built sample into the game folder, the way a user installs a mod.</summary>
     private static string Install(string name, string folder)
     {
-        var built = Path.Combine(_samples, name, "net6.0", name + ".dll");
+        var built = Paths.Join(_samples, name, BuildPaths.SampleFramework, name + ".dll");
         if (!File.Exists(built))
             throw new FileNotFoundException("Build the sample melons first (tests/MelonCompat/run.sh does).", built);
 

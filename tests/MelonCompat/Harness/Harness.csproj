@@ -3,16 +3,19 @@
   <!--
     Runs MelonLoader mods through Kiln and its compatibility layer without a game.
 
+    Built twice: for .NET 6, where it exercises the CoreCLR build of Kiln and the layer, and for
+    .NET Framework 3.5, where the same scenario runs the Mono build of both under a desktop Mono.
+
     Kiln.dll is compiled against but not copied: at run time the harness loads Kiln, its libraries and
     the layer from the built Kiln folder, the same files a game would get. The layer itself is not
     referenced at all - it is found and attached through Kiln's own Extensions mechanism.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>$(KilnCoreClrTfm)</TargetFramework>
+    <TargetFrameworks>$(KilnCoreClrTfm);$(KilnMonoTfm)</TargetFrameworks>
     <AssemblyName>MelonCompat.Harness</AssemblyName>
     <RootNamespace>MelonCompat.Harness</RootNamespace>
-    <OutputPath>$(MelonCompatTestOutput)Harness/</OutputPath>
+    <OutputPath>$(MelonCompatTestOutput)Harness/$(TargetFramework)/</OutputPath>
     <RollForward>Major</RollForward>
     <SelfContained>false</SelfContained>
     <UseAppHost>false</UseAppHost>
@@ -20,14 +23,31 @@
     <ImplicitUsings>disable</ImplicitUsings>
   </PropertyGroup>
 
-  <!-- Where the harness finds the things under test; both can be overridden on its command line. -->
-  <ItemGroup>
-    <AssemblyMetadata Include="KilnRuntimeDir" Value="$(KilnHomeDir)$(KilnCoreClrFolder)" />
-    <AssemblyMetadata Include="SampleMelonsDir" Value="$(MelonCompatTestOutput)" />
-  </ItemGroup>
+  <PropertyGroup>
+    <KilnRuntimeForTfm Condition="'$(TargetFramework)' == '$(KilnCoreClrTfm)'">$(KilnHomeDir)$(KilnCoreClrFolder)</KilnRuntimeForTfm>
+    <KilnRuntimeForTfm Condition="'$(TargetFramework)' == '$(KilnMonoTfm)'">$(KilnHomeDir)$(KilnMonoFolder)</KilnRuntimeForTfm>
+  </PropertyGroup>
 
   <ItemGroup>
-    <Reference Include="Kiln" HintPath="$(KilnHomeDir)$(KilnCoreClrFolder)/Kiln.dll" Private="false" />
+    <Reference Include="Kiln" HintPath="$(KilnRuntimeForTfm)/Kiln.dll" Private="false" />
   </ItemGroup>
+
+  <!-- Tells the harness where the things under test were built; its command line can override both folders. -->
+  <Target Name="WriteBuildPaths" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <BuildPathsFile>$(IntermediateOutputPath)BuildPaths.g.cs</BuildPathsFile>
+    </PropertyGroup>
+    <ItemGroup>
+      <BuildPathsLine Include="namespace MelonCompat.Harness { internal static class BuildPaths {" />
+      <BuildPathsLine Include="internal const string KilnRuntimeDir = @&quot;$(KilnRuntimeForTfm)&quot;%3B" />
+      <BuildPathsLine Include="internal const string SampleMelonsDir = @&quot;$(MelonCompatTestOutput)&quot;%3B" />
+      <BuildPathsLine Include="internal const string SampleFramework = &quot;$(TargetFramework)&quot;%3B" />
+      <BuildPathsLine Include="} }" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(BuildPathsFile)" Lines="@(BuildPathsLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(BuildPathsFile)" />
+    </ItemGroup>
+  </Target>
 
 </Project>

@@ -117,14 +117,27 @@ if $run_tests; then
         runner=("$private/dotnet")
     fi
 
-    for project in tests/Kiln.Tests tests/Il2CppGenerator.Tests tests/MelonCompat; do
-        build "$project"
-    done
-    for suite in Kiln.Tests Kiln.Il2CppGenerator.Tests Kiln.MelonCompat.Tests; do
+    build tests/Kiln.Tests/Kiln.Tests.csproj
+    build tests/Il2CppGenerator.Tests/Il2CppGenerator.Tests.csproj
+    for suite in Kiln.Tests Kiln.Il2CppGenerator.Tests; do
         echo
         echo "== running $suite"
         "${runner[@]}" "$root/artifacts/tests/$suite/$suite.dll"
     done
+
+    # Real MelonLoader mods, loaded through the compatibility layer.
+    echo
+    echo "== MelonLoader compatibility"
+    compat_env=(KILN_CONFIGURATION="$configuration" KILN_RID="$rid")
+    if [ -n "${DOTNET_ROOT:-}" ]; then
+        compat_env+=(DOTNET_ROOT="$DOTNET_ROOT")
+    else
+        # The real installation folder, not the folder of a symbolic link to the launcher.
+        launcher="$(command -v dotnet)"
+        launcher="$(readlink -f "$launcher" 2>/dev/null || echo "$launcher")"
+        compat_env+=(DOTNET_ROOT="$(dirname "$launcher")")
+    fi
+    env "${compat_env[@]}" "$root/tests/MelonCompat/run.sh"
 fi
 
 if $run_smoke; then
@@ -134,5 +147,10 @@ if $run_smoke; then
     fi
     echo
     echo "== smoke test"
+    # A mod written for MelonLoader rides along when the compatibility tests have built one.
+    sample="$root/artifacts/tests/MelonCompat/SampleMod/net35"
+    if [ -f "$sample/SampleMod.dll" ]; then
+        export KILN_SMOKE_EXTRA_MODS="$sample"
+    fi
     KILN_CONFIGURATION="$configuration" "$root/tests/smoke/run.sh" "$dist/Kiln"
 fi

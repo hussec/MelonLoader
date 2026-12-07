@@ -113,6 +113,9 @@ public abstract class MelonPreferences_Entry
     /// <summary>Creates the Kiln setting in <paramref name="group"/> and reads its value from the file.</summary>
     internal virtual void Attach(SettingsGroup group) { }
 
+    /// <summary>Changes the identifier, moving the entry's Kiln setting to the matching key.</summary>
+    internal virtual void Rename(SettingsGroup group, string newIdentifier) => Identifier = newIdentifier;
+
     /// <summary>Makes the edited value the value, as MelonLoader does when it saves.</summary>
     internal virtual void CommitEdit() => BoxedValue = BoxedEditedValue;
 
@@ -217,6 +220,30 @@ public class MelonPreferences_Entry<T> : MelonPreferences_Entry
         // whatever it found before listening for further changes.
         _stored = setting;
         EditedValue = setting.Value;
+        setting.ValueChanged += Changed;
+    }
+
+    internal override void Rename(SettingsGroup group, string newIdentifier)
+    {
+        if (_stored == null)
+        {
+            Identifier = newIdentifier;
+            return;
+        }
+
+        // A Kiln setting cannot change its id, so the entry moves to a new setting under the new key
+        // and takes its value and descriptions along. Nobody is told the value changed: it has not.
+        T current = _stored.Value;
+        string title = _stored.Title, description = _stored.Description;
+        bool hidden = _stored.Hidden;
+
+        _stored.ValueChanged -= Changed;
+        group.Remove(_stored.Id);
+
+        Identifier = newIdentifier;
+        var setting = group.Add(PreferenceStore.KeyFor(newIdentifier), DefaultValue, title, description, hidden, false, Validate);
+        setting.Value = current;
+        _stored = setting;
         setting.ValueChanged += Changed;
     }
 

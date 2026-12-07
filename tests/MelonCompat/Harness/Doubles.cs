@@ -59,14 +59,14 @@ internal static class Internals
     internal static void Set(Type type, string property, object value)
     {
         var found = type.GetProperty(property, Any) ?? throw new MissingMemberException(type.FullName, property);
-        found.SetValue(null, value);
+        found.SetValue(null, value, null);
     }
 
     internal static object Get(Type type, string member, object target = null)
     {
         var property = type.GetProperty(member, Any);
         if (property != null)
-            return property.GetValue(target);
+            return property.GetValue(target, null);
         var field = type.GetField(member, Any) ?? throw new MissingMemberException(type.FullName, member);
         return field.GetValue(target);
     }
@@ -84,7 +84,8 @@ internal static class Internals
             }
             catch (TargetInvocationException wrapped) when (wrapped.InnerException != null)
             {
-                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(wrapped.InnerException).Throw();
+                // Reflection wraps whatever the method threw; the caller wants the real exception.
+                throw wrapped.InnerException;
             }
         }
         throw new MissingMethodException(type.FullName, method);

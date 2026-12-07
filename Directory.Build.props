@@ -33,9 +33,6 @@
     <IsPackable>false</IsPackable>
     <Configurations>Debug;Release</Configurations>
     <Platforms>x64;x86;arm64</Platforms>
-    <!-- The CPU follows the runtime identifier when one is given, so -p:KilnRid=osx-arm64 is enough on its own -->
-    <Platform Condition="'$(KilnRid)' != ''">$(KilnRid.Split('-')[1])</Platform>
-    <Platform Condition="'$(Platform)' == '' Or '$(Platform)' == 'AnyCPU'">x64</Platform>
     <InvariantGlobalization>true</InvariantGlobalization>
     <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
     <CheckEolTargetFramework>false</CheckEolTargetFramework>
@@ -60,16 +57,19 @@
     <Il2CppInteropVersion>1.5.1-ci.845</Il2CppInteropVersion>
   </PropertyGroup>
 
-  <!-- Runtime identifier: explicit (-p:KilnRid=win-x64) or derived from the build machine -->
+  <!-- Runtime identifier: explicit (-p:KilnRid=win-x64) or that of the build machine -->
   <PropertyGroup Condition="'$(KilnRid)' == ''">
-    <KilnRid Condition="$([MSBuild]::IsOSPlatform('Windows'))">win-$(Platform)</KilnRid>
-    <KilnRid Condition="$([MSBuild]::IsOSPlatform('Linux'))">linux-$(Platform)</KilnRid>
-    <KilnRid Condition="$([MSBuild]::IsOSPlatform('OSX'))">osx-$(Platform)</KilnRid>
+    <KilnHostArch>$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())</KilnHostArch>
+    <KilnRid Condition="$([MSBuild]::IsOSPlatform('Windows'))">win-$(KilnHostArch)</KilnRid>
+    <KilnRid Condition="$([MSBuild]::IsOSPlatform('Linux'))">linux-$(KilnHostArch)</KilnRid>
+    <KilnRid Condition="$([MSBuild]::IsOSPlatform('OSX'))">osx-$(KilnHostArch)</KilnRid>
   </PropertyGroup>
   <PropertyGroup>
     <RuntimeIdentifier>$(KilnRid)</RuntimeIdentifier>
     <KilnOs>$(KilnRid.Split('-')[0])</KilnOs>
     <KilnArch>$(KilnRid.Split('-')[1])</KilnArch>
+    <!-- The CPU follows the runtime identifier, so -p:KilnRid=osx-arm64 is enough on its own -->
+    <Platform>$(KilnArch)</Platform>
   </PropertyGroup>
 
   <!-- Conditional-compilation symbols: one for the OS, one for the CPU -->

@@ -115,6 +115,9 @@ builds the managed parts and only compiles the bootstrap; add `--link
 -p:AcceptVSBuildToolsLicense=true` to link it there as well, which downloads the Windows SDK and
 means accepting Microsoft's licence for it.
 
+`Kiln.sln` is there for opening the code in an IDE; the script is what produces the layout and
+runs the tests.
+
 The tests run on .NET 6. Where only a newer runtime is installed, `./build.sh --test` assembles a
 private copy from NuGet with `tools/net6-runtime.sh`.
 
@@ -132,13 +135,25 @@ private copy from NuGet with `tools/net6-runtime.sh`.
 
 ## What has been tested
 
-Kiln is developed on Linux, and that is where it has been exercised: the whole tree builds there,
-the unit tests pass, and a smoke test starts the bootstrap inside a stand-in game process with a
-real Mono runtime.
+Kiln is developed on Linux, and that is where it has been exercised. `./build.sh --test --smoke`
+there runs:
 
-Not yet verified: the Windows and macOS bootstraps (their code compiles, but the native libraries
-have not been linked or run), behaviour inside real Unity games, and the downloads the Il2Cpp
-generator performs. Treat those as untested until someone has tried them.
+- the unit tests of the core and of the interop generator;
+- sample mods compiled against real MelonLoader 0.7.4 and loaded through the compatibility layer,
+  on .NET 6 and on Mono;
+- a smoke test that starts a stand-in game process with a real Mono runtime and the bootstrap
+  injected, and plays a whole session: plugins and mods load (one of them a MelonLoader mod), the
+  engine module connects to a stand-in `UnityEngine`, and frames, scenes, coroutines, settings and
+  quitting are checked from the log. A second stand-in game checks that the bootstrap finds and
+  hosts .NET 6 the way an Il2Cpp game needs.
+
+Not yet verified, and to be treated as untested until someone has tried them:
+
+- **Real Unity games**, on either backend. Everything above runs against stand-ins.
+- **Windows and macOS.** All of the code compiles for both, but the native bootstrap has never
+  been linked or run there.
+- **Il2Cpp games end to end.** Generating the interop assemblies (the Cpp2IL and Il2CppInterop
+  runs and their downloads) and starting the interop runtime both need a real game.
 
 ## Licence
 
