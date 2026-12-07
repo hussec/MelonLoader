@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The first managed code the bootstrap runs in an Il2Cpp game. It is the assembly the .NET host
+    is pointed at, and its runtimeconfig.json is what decides which runtime gets started.
+  -->
+  <PropertyGroup>
+    <TargetFramework>$(KilnCoreClrTfm)</TargetFramework>
+    <AssemblyName>Kiln.NativeHost</AssemblyName>
+    <RootNamespace>Kiln.NativeHost</RootNamespace>
+    <OutputPath>$(KilnHomeDir)$(KilnCoreClrFolder)/</OutputPath>
+    <DebugType>portable</DebugType>
+
+    <!-- Makes the SDK write Kiln.NativeHost.runtimeconfig.json for a library -->
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+
+    <!--
+      .NET 6, at whatever patch level is installed, and nothing newer. The hooking libraries Kiln
+      is built on patch the runtime's own machine code and crash outright on .NET 8 and 10, so
+      rolling forward to a newer major version would trade "the runtime is missing" - which the
+      bootstrap reports clearly - for a crash with no explanation.
+    -->
+    <RollForward>LatestMinor</RollForward>
+  </PropertyGroup>
+
+  <!-- Everything the core needs is already in this folder, put there by its own build -->
+  <ItemGroup>
+    <ProjectReference Include="../Kiln/Kiln.csproj" Private="false" />
+  </ItemGroup>
+
+</Project>

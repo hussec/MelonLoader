@@ -2,7 +2,6 @@
 using System;
 using System.IO;
 using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 using Kiln.Logging;
 
@@ -15,15 +14,11 @@ namespace Kiln.Runtime;
 /// loaded twice with types that refuse to convert to each other. Sending both calls to the default
 /// context restores the behaviour that code expects.
 ///
-/// The same two choke points are where <see cref="AssemblyScreening"/> looks at whatever is about to
-/// be loaded, by any route.
+/// The same place is where <see cref="AssemblyScreening"/> gets to look at whatever is about to be
+/// loaded, from a file or from memory.
 /// </summary>
 internal static class LoadContextFix
 {
-    // Set once the runtime's own stream loader is being screened, so bytes handed to Assembly.Load
-    // are not parsed a second time on their way through it.
-    private static bool _streamsScreened;
-
     internal static void Install()
     {
         var harmony = Loader.Harmony;
@@ -39,16 +34,17 @@ internal static class LoadContextFix
         // of that out of the way before the loader's entry points start calling the screen.
         AssemblyScreening.WarmUp();
 
-        // These are the runtime's internal entry points; every managed route to a load ends in one.
-        const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Static;
-        var fromPath = typeof(AssemblyLoadContext).GetMethod("LoadFromPath", hidden)
+        // Loads from a file all end in one internal runtime call, whatever the route taken to it.
+        var fromPath = typeof(AssemblyLoadContext).GetMethod("LoadFromPath", BindingFlags.NonPublic | BindingFlags.Static)
             ?? throw new MissingMemberException("AssemblyLoadContext has no internal LoadFromPath.");
-        var fromStream = typeof(AssemblyLoadContext).GetMethod("LoadFromStream", hidden)
-            ?? throw new MissingMemberException("AssemblyLoadContext has no internal LoadFromStream.");
-
         harmony.Patch(fromPath, prefix: Lookup.Patch(typeof(LoadContextFix), nameof(ScreenPath)));
-        harmony.Patch(fromStream, prefix: Lookup.Patch(typeof(LoadContextFix), nameof(ScreenImage)));
-        _streamsScreened = true;
+
+        // Loads from memory end in a sibling of it, but a patch on that one is never reached: on
+        // .NET 6 the runtime's own code calls it without passing through the method's entry point.
+        // The public method every such load goes through is patched in its place.
+        harmony.Patch(
+            Lookup.Method(typeof(AssemblyLoadContext), nameof(AssemblyLoadContext.LoadFromStream), typeof(Stream), typeof(Stream)),
+            prefix: Lookup.Patch(typeof(LoadContextFix), nameof(ScreenStream)));
     }
 
     private static bool LoadBytesIntoDefault(byte[] __0, byte[] __1, ref Assembly __result)
@@ -56,9 +52,6 @@ internal static class LoadContextFix
         // Let the runtime produce its usual exceptions for input it would reject anyway.
         if (__0 == null || __0.Length == 0)
             return true;
-
-        if (!_streamsScreened)
-            AssemblyScreening.Require(__0, "an assembly loaded from memory");
 
         using var image = new MemoryStream(__0, false);
         using var symbols = __1 == null ? null : new MemoryStream(__1, false);
@@ -81,14 +74,30 @@ internal static class LoadContextFix
             AssemblyScreening.Require(ilPath);
     }
 
-    private static void ScreenImage(IntPtr ptrAssemblyArray, int iAssemblyArrayLen)
+    private static void ScreenStream(Stream __0)
     {
-        if (ptrAssemblyArray == IntPtr.Zero || iAssemblyArrayLen <= 0)
+        // Streams that cannot be rewound are rejected by the runtime itself a moment later.
+        if (__0 == null || !__0.CanSeek)
             return;
 
-        var image = new byte[iAssemblyArrayLen];
-        Marshal.Copy(ptrAssemblyArray, image, 0, iAssemblyArrayLen);
-        AssemblyScreening.Require(image, "an assembly loaded from memory");
+        var start = __0.Position;
+        var remaining = __0.Length - start;
+        if (remaining <= 0 || remaining > int.MaxValue)
+            return;
+
+        var image = new byte[remaining];
+        var read = 0;
+        while (read < image.Length)
+        {
+            var count = __0.Read(image, read, image.Length - read);
+            if (count <= 0)
+                break;
+            read += count;
+        }
+        __0.Position = start;
+
+        if (read == image.Length)
+            AssemblyScreening.Require(image, "an assembly loaded from memory");
     }
 }
 #endif

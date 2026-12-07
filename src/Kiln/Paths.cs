@@ -136,7 +136,10 @@ public static class Paths
 
     private static string LocateLibrary(string name, string conventionalFolder)
     {
-        // Prefer what is actually mapped into the process: it cannot be wrong.
+#if !OSX
+        // Prefer what is actually mapped into the process: it cannot be wrong. Not on macOS, where
+        // the runtimes' own module lists are slow or wrong until the loader has repaired them, and
+        // an application bundle always keeps its libraries in the same place anyway.
         try
         {
             foreach (ProcessModule module in Process.GetCurrentProcess().Modules)
@@ -151,6 +154,7 @@ public static class Paths
         {
             // Module enumeration is unreliable on some Mono builds; fall through to the usual locations.
         }
+#endif
 
 #if WINDOWS
         var candidates = new[] { name + ".dll" };

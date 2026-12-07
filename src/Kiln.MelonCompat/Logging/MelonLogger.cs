@@ -132,6 +132,7 @@ public partial class MelonLogger
 
     public static event Action<string, string> ErrorCallbackHandler;
 
+    [Obsolete] // it raises the retired console-colour event alongside the current one
     internal static void RaiseMessage(ColorARGB nameColour, ColorARGB textColour, string name, string text)
     {
         MsgCallbackHandler?.Invoke(ConsoleColours.Nearest(nameColour), ConsoleColours.Nearest(textColour), name, text);

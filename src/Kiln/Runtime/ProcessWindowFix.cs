@@ -11,6 +11,9 @@ namespace Kiln.Runtime;
 /// implementations. Unity's Mono never implemented them (the handle is always zero), and mods that
 /// want the game window - to embed an overlay, restore focus or read its size - reach for these two
 /// properties first. The search below is the one the desktop framework performs.
+///
+/// Modern .NET does implement both, but remembers its first answer - which is "no window" for anyone
+/// who asked before the game had opened one. Answering afresh every time avoids that as well.
 /// </summary>
 internal static class ProcessWindowFix
 {

@@ -15,8 +15,8 @@ namespace Kiln.Runtime;
 
 /// <summary>
 /// Corrections to Il2CppInterop's class injector, the part that makes a managed class known to the
-/// game's runtime. Three things go wrong in the pinned release when the interop assemblies carry
-/// Kiln's "Il2Cpp" name prefix, or when an injected class has pointer parameters:
+/// game's runtime. Three things go wrong in the pinned release when names in the interop assemblies
+/// carry the generator's "Il2Cpp" prefix, or when an injected class has pointer parameters:
 /// <list type="bullet">
 /// <item>Working out which inherited abstract methods a class still has to implement compares type
 /// names exactly, so a prefixed name never matches its unprefixed twin and already-implemented

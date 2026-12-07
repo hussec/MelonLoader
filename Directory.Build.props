@@ -33,6 +33,8 @@
     <IsPackable>false</IsPackable>
     <Configurations>Debug;Release</Configurations>
     <Platforms>x64;x86;arm64</Platforms>
+    <!-- The CPU follows the runtime identifier when one is given, so -p:KilnRid=osx-arm64 is enough on its own -->
+    <Platform Condition="'$(KilnRid)' != ''">$(KilnRid.Split('-')[1])</Platform>
     <Platform Condition="'$(Platform)' == '' Or '$(Platform)' == 'AnyCPU'">x64</Platform>
     <InvariantGlobalization>true</InvariantGlobalization>
     <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
@@ -98,5 +100,8 @@
     <KilnHomeDir>$(KilnDistDir)Kiln/</KilnHomeDir>
     <KilnDepsDir>$(KilnHomeDir)Dependencies/</KilnDepsDir>
     <BaseIntermediateOutputPath>$(KilnRepoRoot)artifacts/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+    <!-- One intermediate folder per target and framework: the two builds of a multi-targeted project
+         must not share object files, and neither must builds for different systems. -->
+    <IntermediateOutputPath>$(BaseIntermediateOutputPath)$(Configuration)/$(KilnRid)/$(TargetFramework)/</IntermediateOutputPath>
   </PropertyGroup>
 </Project>

@@ -14,6 +14,7 @@ using System.Runtime.CompilerServices;
 using Kiln.Components;
 using Kiln.MelonCompat;
 using Kiln.Modding.Formats;
+using MelonLoader;
 
 [assembly: KilnComponent(typeof(CompatExtension))]
 
@@ -40,7 +41,8 @@ internal sealed class CompatExtension : IKilnExtension
         EventBridge.Connect();
         LogBridge.Connect();
         PreferenceStore.Connect();
-        Il2CppRegistration.Connect();
+        PatchShield.Install();
+        ResolverBridge.Connect();
         AddonFormats.Register(new MelonFormat());
 
         Kiln.Logging.Log.For(typeof(CompatExtension).Assembly)

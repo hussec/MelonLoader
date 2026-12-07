@@ -28,6 +28,11 @@ Build Kiln (below) or take a build for your system, then copy the contents of
 Windows games running under Proton or Wine use the Windows build, with `version` set to
 "native, builtin" in `winecfg` or `WINEDLLOVERRIDES="version=n,b"`.
 
+If a game already uses `version.dll` for something else, the same file works under another name:
+`winhttp.dll`, `winmm.dll`, `dinput8.dll`, `dinput.dll`, `dsound.dll`, `msacm32.dll`, `ddraw.dll`
+or `d3d8.dll` to `d3d12.dll`. On macOS, Steam needs the full path to `kiln-launch.sh` in the
+launch options, followed by `%command%`.
+
 Il2Cpp games also need the **.NET 6 runtime** installed. Newer .NET versions do not work in its
 place: the patching libraries Kiln depends on are tied to .NET 6.
 
@@ -42,6 +47,10 @@ The first launch creates these folders next to the game:
 | `Kiln/Logs/` | One log file per launch. |
 
 To remove Kiln, delete the bootstrap file and the `Kiln` folder.
+
+On Il2Cpp games Kiln refuses to load mods that have been obfuscated, and says so in the log. A mod
+runs with full access to your machine, and being able to read what it does is the only check there
+is. This rule is carried over from MelonLoader.
 
 ## Options
 
@@ -99,7 +108,15 @@ C/C++ toolchain (`clang` on Linux and macOS, the Visual Studio C++ build tools o
 
 That builds everything for the machine you are on and leaves a ready-to-copy layout in
 `artifacts/Release/<system>/`. `./build.sh --help` lists the options for other configurations,
-systems and for running the tests.
+systems and for running the tests. On Windows, run it from Git Bash.
+
+The native bootstrap is linked on the system it is for. `./build.sh -r win-x64` on Linux or macOS
+builds the managed parts and only compiles the bootstrap; add `--link
+-p:AcceptVSBuildToolsLicense=true` to link it there as well, which downloads the Windows SDK and
+means accepting Microsoft's licence for it.
+
+The tests run on .NET 6. Where only a newer runtime is installed, `./build.sh --test` assembles a
+private copy from NuGet with `tools/net6-runtime.sh`.
 
 ## How it is put together
 

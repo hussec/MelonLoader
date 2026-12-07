@@ -8,9 +8,9 @@ using HarmonyLib;
 using Il2CppInterop.HarmonySupport;
 using Kiln.Logging;
 using Kiln.Native;
-using Mono.Cecil;
-using Mono.Cecil.Cil;
 using MonoMod.Utils;
+using Code = Mono.Cecil.Cil.Code;
+using MethodReference = Mono.Cecil.MethodReference;
 
 namespace Kiln.Runtime;
 
@@ -95,6 +95,12 @@ internal static class ICallInjector
             var function = hook.Original(name);
             if (function == IntPtr.Zero)
             {
+                // A stand-in is built from interop types and calls back into the game through the
+                // interop runtime, so there is nothing to offer until that is up. Asked again
+                // later, the same name gets a proper answer.
+                if (!Interop.Il2CppRuntime.IsRunning)
+                    return IntPtr.Zero;
+
                 var standIn = FindStandIn(requested);
                 if (standIn == null)
                     return IntPtr.Zero;
@@ -218,7 +224,8 @@ internal static class ICallInjector
         {
             if (index > 0)
                 text.Append(',');
-            text.Append(parameters[index].ParameterType.FullDescription()
+            var type = parameters[index].ParameterType;
+            text.Append((type.FullName ?? type.Name)
                 .Replace(Prefix + ".", string.Empty)
                 .Replace(Prefix, string.Empty));
         }
